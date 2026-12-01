@@ -28,9 +28,13 @@ pub fn platform_rule() -> Rule
 
 pub fn probe_key(Probe) -> String
 
+pub fn render_report(Array[DiagnosticResult], String, secrets? : Array[String], max_bytes? : Int32) -> String raise DoctorError
+
 pub fn rule(String, String, async (Context) -> Finding, name? : String, severity? : Severity, priority? : Int32, dependencies? : Array[String], enabled? : Bool, timeout_ms? : Int32) -> Rule
 
 pub fn safe_relative(String) -> Bool
+
+pub fn secret_values(Map[String, String]) -> Array[String]
 
 pub fn sensitive_key(String) -> Bool
 
