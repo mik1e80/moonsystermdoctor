@@ -109,6 +109,14 @@ pub fn default_configuration(
   let registry = Registry::new()
   registry.register(platform_rule())
   registry.register(
+    platform_check(
+      "toolchain.moonc",
+      "toolchain",
+      platform,
+      Tool("moonc", ">=0.10.7"),
+    ),
+  )
+  registry.register(
     platform_check("toolchain.moon", "toolchain", platform, Tool("moon", "*")),
   )
   registry.register(

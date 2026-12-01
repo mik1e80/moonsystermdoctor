@@ -91,7 +91,7 @@ async fn Host::tool_probe(
   name : String,
   constraint : String,
 ) -> @doctor.Finding {
-  if !["moon", "git", "cc", "clang", "gcc"].contains(name) {
+  if !["moon", "moonc", "git", "cc", "clang", "gcc"].contains(name) {
     return @doctor.finding(
       Error,
       "tool_denied",
@@ -116,7 +116,11 @@ async fn Host::tool_probe(
       )
     Some(path) => path
   }
-  let args = if name == "moon" { ["version"] } else { ["--version"] }
+  let args = match name {
+    "moon" => ["version"]
+    "moonc" => ["-v"]
+    _ => ["--version"]
+  }
   let output = version_output(executable, args, self.root) catch {
     err => {
       if @async.is_being_cancelled() {

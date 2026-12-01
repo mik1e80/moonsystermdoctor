@@ -5,4 +5,12 @@ async test "native tool probes use fixed arguments and execute the real Moon too
   assert_eq(denied.code, "tool_denied")
   let result = @async.with_timeout(5000, () => host.inspect(Tool("moon", "*")))
   assert_eq(result.code, "tool_ready")
+  let compiler = @async.with_timeout(5000, () => {
+    host.inspect(Tool("moonc", ">=0.10.7"))
+  })
+  assert_eq(compiler.code, "tool_ready")
+  let mismatch = @async.with_timeout(5000, () => {
+    host.inspect(Tool("moonc", ">=999.0.0"))
+  })
+  assert_eq(mismatch.code, "tool_version")
 }
