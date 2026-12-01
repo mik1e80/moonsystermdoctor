@@ -1,4 +1,6 @@
 import {
   "moonbitlang/async",
   "moonbitlang/core/string",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
 }

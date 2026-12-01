@@ -28,8 +28,7 @@ pub fn validate_input(
   if max_bytes < 1 || max_bytes > 1048576 || max_depth < 1 || max_depth > 64 {
     raise DoctorError("invalid input limits")
   }
-  // UTF-8 needs at most three bytes per UTF-16 code unit; measure actual encoding below in the native reader.
-  if text.length() > max_bytes {
+  if text.length() > max_bytes || @utf8.encode(text).length() > max_bytes {
     raise DoctorError("input too large")
   }
   let mut depth = 0

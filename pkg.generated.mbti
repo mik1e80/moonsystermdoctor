@@ -4,6 +4,8 @@ package "mik1e80/moonsystemdoctor"
 // Values
 pub fn conditional(Rule, Condition) -> Rule
 
+pub fn configuration_rule(String, &Platform, String, Array[Field]) -> Rule raise DoctorError
+
 pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
 
 pub fn dependency_rule(String, String, String) -> Rule raise DoctorError
@@ -11,6 +13,8 @@ pub fn dependency_rule(String, String, String) -> Rule raise DoctorError
 pub fn display_text(String, limit? : Int32) -> String
 
 pub fn environment_rule(String, String, expected? : String) -> Rule
+
+pub fn field(Array[String], FieldType, required? : Bool, allowed? : Array[String]) -> Field
 
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
 
@@ -31,6 +35,8 @@ pub fn safe_relative(String) -> Bool
 pub fn sensitive_key(String) -> Bool
 
 pub fn summarize(Array[DiagnosticResult]) -> Summary
+
+pub fn validate_configuration(String, Array[Field]) -> Finding
 
 pub fn validate_input(String, max_bytes? : Int32, max_depth? : Int32) -> Unit raise DoctorError
 
@@ -80,6 +86,21 @@ pub(all) struct Evidence {
   key : String
   value : String
   sensitive : Bool
+}
+
+pub(all) struct Field {
+  path : Array[String]
+  kind : FieldType
+  required : Bool
+  allowed : Array[String]
+}
+
+pub(all) enum FieldType {
+  Text
+  Number
+  Boolean
+  Object
+  Array
 }
 
 pub(all) struct Finding {
