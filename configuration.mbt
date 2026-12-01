@@ -60,14 +60,31 @@ pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
   if fields.length() > 256 {
     return finding(Error, "config_limit", "Too many field constraints")
   }
-  let value = @json.parse(text) catch {
-    _ =>
+  let value = @json.parse(
+    text,
+    max_nesting_depth=32,
+    reject_duplicate_keys=true,
+  ) catch {
+    err =>
       return finding(
         Failed,
         "config_parse",
         "Configuration is not valid JSON",
+        evidence=json_error_position(err),
         remediation="Correct JSON syntax without including secrets in logs",
       )
+  }
+  validate_configuration_value(value, fields)
+}
+
+///|
+/// Apply the field schema to an already decoded value.
+pub fn validate_configuration_value(
+  value : Json,
+  fields : Array[Field],
+) -> Finding {
+  if fields.length() > 256 {
+    return finding(Error, "config_limit", "Too many field constraints")
   }
   if !(value is Object(_)) {
     return finding(

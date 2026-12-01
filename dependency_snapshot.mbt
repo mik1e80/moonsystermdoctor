@@ -65,7 +65,11 @@ pub fn read_moon_dependency(
   name : String,
 ) -> (String, String)? raise DoctorError {
   validate_input(content)
-  let data = @json.parse(content) catch {
+  let data = @json.parse(
+    content,
+    max_nesting_depth=32,
+    reject_duplicate_keys=true,
+  ) catch {
     _ => raise DoctorError("invalid Moon dependency JSON")
   }
   let map = object(data)

@@ -12,7 +12,11 @@ pub fn Configuration::parse(
   platform : &Platform,
 ) -> Configuration raise DoctorError {
   validate_input(source)
-  let data = @json.parse(source) catch {
+  let data = @json.parse(
+    source,
+    max_nesting_depth=32,
+    reject_duplicate_keys=true,
+  ) catch {
     _ => raise DoctorError("invalid doctor JSON")
   }
   let map = object(data)
