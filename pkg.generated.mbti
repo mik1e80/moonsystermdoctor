@@ -11,11 +11,17 @@ pub fn rule(String, String, async (Context) -> Finding, name? : String, severity
 pub fn summarize(Array[DiagnosticResult]) -> Summary
 
 // Errors
-pub suberror DoctorError {
+pub(all) suberror DoctorError {
   DoctorError(String)
 }
 
 // Types and methods
+pub struct Cancellation {
+  // private fields
+}
+pub fn Cancellation::cancel(Self) -> Unit
+pub fn Cancellation::new() -> Self
+
 pub(all) struct Context {
   facts : Map[String, String]
   allow_network : Bool
@@ -50,7 +56,9 @@ pub struct Registry {
 pub fn Registry::get(Self, String) -> Rule?
 pub fn Registry::list(Self) -> Array[Rule]
 pub fn Registry::new(max_rules? : Int32) -> Self raise DoctorError
+pub fn Registry::plan(Self, selected? : Array[String]) -> Array[Rule] raise DoctorError
 pub fn Registry::register(Self, Rule) -> Unit raise DoctorError
+pub async fn Registry::run(Self, Context, selected? : Array[String], cancellation? : Cancellation, budget_ms? : Int32) -> Array[DiagnosticResult]
 pub fn Registry::set_enabled(Self, String, Bool) -> Unit raise DoctorError
 pub fn Registry::unregister(Self, String) -> Unit raise DoctorError
 

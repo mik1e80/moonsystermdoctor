@@ -1,5 +1,5 @@
 ///|
-pub suberror DoctorError {
+pub(all) suberror DoctorError {
   DoctorError(String)
 }
 
