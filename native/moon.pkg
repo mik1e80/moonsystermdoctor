@@ -13,3 +13,7 @@ import {
   "moonbitlang/async/socket",
   "moonbitlang/async",
 } for "test"
+
+options(
+  "native-stub": [ "system.c" ],
+)

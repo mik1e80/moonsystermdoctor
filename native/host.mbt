@@ -17,9 +17,13 @@ pub async fn Host::new(root : String) -> Host {
     MacOS => "macos"
     Windows => "windows"
   }
-  facts["doctor.arch"] = @env.get_env_var("PROCESSOR_ARCHITECTURE")
-    .unwrap_or("unknown")
-    .to_lower()
+  facts["doctor.arch"] = match architecture() {
+    1 => "x86_64"
+    2 => "aarch64"
+    3 => "x86"
+    4 => "arm"
+    _ => "unknown"
+  }
   { root, snapshot: facts, }
 }
 
@@ -175,12 +179,7 @@ pub impl @doctor.Platform for Host with fn inspect(self, probe) {
     Tool(name, constraint) => self.tool_probe(name, constraint)
     Dns(host) => dns_probe(host)
     Tcp(host, port) => tcp_probe(host, port)
-    _ =>
-      @doctor.finding(
-        Unsupported,
-        "unsupported",
-        "Native capability has not been enabled",
-      )
+    Resource(name, minimum) => self.resource_probe(name, minimum)
   }
 }
 
