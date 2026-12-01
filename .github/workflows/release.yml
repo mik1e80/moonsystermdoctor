@@ -1,0 +1,27 @@
+name: Build release candidates
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hustcer/setup-moonbit@v1.26
+        with:
+          version: '0.10.17+d971670cd'
+          core-version: '0.10.17+d971670cd'
+      - run: moon update
+      - run: moon build --target native --release --deny-warn cmd/doctor
+      - name: Verify release binary
+        run: ./_build/native/release/build/cmd/doctor/doctor.exe version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-system-doctor-${{ matrix.os }}
+          path: _build/native/release/build/cmd/doctor/doctor.exe
+          if-no-files-found: error

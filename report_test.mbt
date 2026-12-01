@@ -17,9 +17,20 @@ test "reports redact known secrets and credential evidence before serialization"
     ),
   }
   for format in ["text", "json", "markdown"] {
-    let text = @moonsystemdoctor.render_report([result], format, secrets=[
-      "private-token",
-    ])
+    let metadata = @moonsystemdoctor.report_metadata(
+      started_at_unix_ms=1234UL,
+      os="test-os",
+      backend="test-backend",
+    )
+    let text = @moonsystemdoctor.render_report(
+      [result],
+      format,
+      secrets=["private-token"],
+      metadata~,
+    )
+    assert_true(text.contains("test-os"))
+    assert_true(text.contains("test-backend"))
+    assert_true(text.contains("1234"))
     assert_false(text.contains("private-token"))
     assert_false(text.contains("unknown-key"))
     assert_true(text.contains("REDACTED"))

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "status": "success",
+  "root": 0,
+  "modules": [
+    {"name":"mik1e80/moonsystemdoctor","version":"0.1.0","source":{"kind":"local"}},
+    {"name":"moonbitlang/async","version":"0.22.5","source":{"kind":"registry"}}
+  ],
+  "edges": [{"from":0,"to":1,"name":"moonbitlang/async","kind":"regular"}]
+}

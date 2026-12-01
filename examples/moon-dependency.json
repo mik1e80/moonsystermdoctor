@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "moon-async",
+      "type": "dependency",
+      "package": "moonbitlang/async",
+      "constraint": ">=0.22.0 <0.23.0",
+      "snapshot": "examples/moon-tree.snapshot.json",
+      "source": "registry"
+    }
+  ]
+}
