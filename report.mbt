@@ -96,13 +96,14 @@ fn markdown_cell(value : String) -> String {
 }
 
 ///|
-/// Rendering is deterministic apart from the durations supplied in results.
+/// Rendering is deterministic when results and report metadata are supplied.
 /// Known secrets are removed before truncation. Evidence keys are independently redacted.
 pub fn render_report(
   results : Array[DiagnosticResult],
   format : String,
   secrets~ : Array[String] = [],
   max_bytes~ : Int32 = 8388608,
+  metadata~ : ReportMetadata = report_metadata(),
 ) -> String raise DoctorError {
   if results.length() > 4096 ||
     secrets.length() > 4096 ||
@@ -113,10 +114,22 @@ pub fn render_report(
   let cleaned = results.map(r => clean_result(r, secrets))
   let summary = summarize(cleaned)
   let header = "total=\{results.length()} passed=\{summary.passed} warning=\{summary.warning} failed=\{summary.failed} skipped=\{summary.skipped} unsupported=\{summary.unsupported} errors=\{summary.errors}"
+  let version = scrub(metadata.tool_version, secrets, 128)
+  let os = scrub(metadata.os, secrets, 128)
+  let backend = scrub(metadata.backend, secrets, 128)
+  let run_info = "Tool: MoonSystemDoctor \{version}, OS: \{os}, backend: \{backend}, started (Unix ms): \{metadata.started_at_unix_ms}"
   let text = match format {
     "json" =>
       Json::object({
         "schema_version": Json::number(1.0),
+        "metadata": Json::object({
+          "started_at_unix_ms": Json::number(
+            metadata.started_at_unix_ms.to_double(),
+          ),
+          "tool_version": Json::string(version),
+          "os": Json::string(os),
+          "backend": Json::string(backend),
+        }),
         "summary": Json::object({
           "total": Json::number(results.length().to_double()),
           "passed": Json::number(summary.passed.to_double()),
@@ -132,10 +145,12 @@ pub fn render_report(
       let output = StringBuilder()
       if format == "markdown" {
         output.write_string(
-          "# System Health Report\n\n\{header}\n\n| Rule | Category | Status | Severity | Code | Message | Remediation | Evidence | Duration ms |\n|---|---|---|---|---|---|---|---|---|\n",
+          "# System Health Report\n\n" +
+          markdown_cell(run_info) +
+          "\n\n\{header}\n\n| Rule | Category | Status | Severity | Code | Message | Remediation | Evidence | Duration ms |\n|---|---|---|---|---|---|---|---|---|\n",
         )
       } else {
-        output.write_string("System Health Report\n\{header}\n")
+        output.write_string("System Health Report\n\{run_info}\n\{header}\n")
       }
       for result in cleaned {
         let f = result.finding

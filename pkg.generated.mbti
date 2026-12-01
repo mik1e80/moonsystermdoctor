@@ -34,7 +34,9 @@ pub fn read_moon_dependency(String, String) -> (String, String)? raise DoctorErr
 
 pub fn remediation_for(String) -> String
 
-pub fn render_report(Array[DiagnosticResult], String, secrets? : Array[String], max_bytes? : Int32) -> String raise DoctorError
+pub fn render_report(Array[DiagnosticResult], String, secrets? : Array[String], max_bytes? : Int32, metadata? : ReportMetadata) -> String raise DoctorError
+
+pub fn report_metadata(started_at_unix_ms? : UInt64, os? : String, backend? : String) -> ReportMetadata
 
 pub fn rule(String, String, async (Context) -> Finding, name? : String, severity? : Severity, priority? : Int32, dependencies? : Array[String], enabled? : Bool, timeout_ms? : Int32) -> Rule
 
@@ -45,6 +47,8 @@ pub fn secret_values(Map[String, String]) -> Array[String]
 pub fn sensitive_key(String) -> Bool
 
 pub fn summarize(Array[DiagnosticResult]) -> Summary
+
+pub let tool_version : String
 
 pub fn validate_configuration(String, Array[Field]) -> Finding
 
@@ -171,6 +175,13 @@ pub fn Registry::register(Self, Rule) -> Unit raise DoctorError
 pub async fn Registry::run(Self, Context, selected? : Array[String], cancellation? : Cancellation, budget_ms? : Int32, jobs? : Int32) -> Array[DiagnosticResult]
 pub fn Registry::set_enabled(Self, String, Bool) -> Unit raise DoctorError
 pub fn Registry::unregister(Self, String) -> Unit raise DoctorError
+
+pub(all) struct ReportMetadata {
+  started_at_unix_ms : UInt64
+  tool_version : String
+  os : String
+  backend : String
+}
 
 pub struct Requirement {
   lower : (Version, Bool)?

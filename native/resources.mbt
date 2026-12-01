@@ -2,6 +2,9 @@
 extern "c" fn architecture() -> Int32 = "msd_architecture"
 
 ///|
+extern "c" fn os_version() -> Bytes = "msd_os_version"
+
+///|
 extern "c" fn memory_total() -> Int64 = "msd_memory_total"
 
 ///|

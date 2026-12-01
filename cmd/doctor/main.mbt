@@ -10,7 +10,7 @@ async fn run() -> Int32 {
       return 0
     }
     Version => {
-      println("MoonSystemDoctor 0.1.0")
+      println("MoonSystemDoctor " + @core.tool_version)
       return 0
     }
     _ => ()
@@ -35,6 +35,10 @@ async fn run() -> Int32 {
     category?=options.category,
   )
   let ctx = config.context(host, allow_network=options.allow_network)
+  let metadata = @core.report_metadata(
+    os=ctx.facts.get("doctor.os").unwrap_or("unknown"),
+    backend="native",
+  )
   let results = config.registry.run(
     ctx,
     selected~,
@@ -46,6 +50,7 @@ async fn run() -> Int32 {
       results,
       options.format,
       secrets=@core.secret_values(ctx.facts),
+      metadata~,
     ),
   )
   @core.summarize(results).exit_code(strict=options.strict)

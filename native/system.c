@@ -5,12 +5,15 @@
 #include <stdint.h>
 #include <limits.h>
 #include <errno.h>
+#include <string.h>
+#include <stdio.h>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
 #include <unistd.h>
 #include <sys/statvfs.h>
+#include <sys/utsname.h>
 #if defined(__linux__)
 #include <sys/sysinfo.h>
 #elif defined(__APPLE__)
@@ -36,6 +39,32 @@ MOONBIT_FFI_EXPORT int32_t msd_architecture(void) {
 static int64_t bounded_product(uint64_t count, uint64_t size) {
   if (size && count > INT64_MAX / size) return -1;
   return (int64_t)(count * size);
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t msd_os_version(void) {
+  const char *version = "unknown";
+#if defined(_WIN32)
+  char buffer[64];
+  typedef LONG (WINAPI *get_version_fn)(OSVERSIONINFOW *);
+  HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+  get_version_fn get_version = ntdll
+    ? (get_version_fn)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+  OSVERSIONINFOW info = {0};
+  info.dwOSVersionInfoSize = sizeof(info);
+  if (get_version && get_version(&info) == 0) {
+    snprintf(buffer, sizeof(buffer), "%lu.%lu.%lu",
+      (unsigned long)info.dwMajorVersion, (unsigned long)info.dwMinorVersion,
+      (unsigned long)info.dwBuildNumber);
+    version = buffer;
+  }
+#else
+  struct utsname info;
+  if (uname(&info) == 0) version = info.release;
+#endif
+  size_t size = strlen(version);
+  moonbit_bytes_t result = moonbit_make_bytes((int32_t)size, 0);
+  memcpy(result, version, size);
+  return result;
 }
 
 MOONBIT_FFI_EXPORT int64_t msd_process_id(void) {

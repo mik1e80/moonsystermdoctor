@@ -21,6 +21,7 @@ pub async fn Host::new(root : String) -> Host {
     Windows => "windows"
   }
   facts["doctor.backend"] = "native"
+  facts["doctor.os_version"] = @utf8.decode_lossy(os_version()[:])
   facts["doctor.arch"] = match architecture() {
     1 => "x86_64"
     2 => "aarch64"

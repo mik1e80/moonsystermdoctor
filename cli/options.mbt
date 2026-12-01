@@ -23,7 +23,7 @@ pub struct Options {
 ///|
 pub fn help() -> String {
   let message =
-    #|MoonSystemDoctor 0.1.0 — read-only development environment diagnostics
+    #|MoonSystemDoctor — read-only development environment diagnostics
     #|Usage:
     #|  moon-system-doctor check [options]
     #|  moon-system-doctor rules list [--root PATH] [--config FILE]
