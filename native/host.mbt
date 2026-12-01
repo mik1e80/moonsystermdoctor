@@ -173,6 +173,8 @@ pub impl @doctor.Platform for Host with fn inspect(self, probe) {
   match probe {
     File(path, mode) => self.file_probe(path, mode)
     Tool(name, constraint) => self.tool_probe(name, constraint)
+    Dns(host) => dns_probe(host)
+    Tcp(host, port) => tcp_probe(host, port)
     _ =>
       @doctor.finding(
         Unsupported,

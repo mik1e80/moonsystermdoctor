@@ -3,6 +3,13 @@ import {
   "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/async/process",
+  "moonbitlang/async/socket",
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/utf8",
 }
+
+import {
+  "mik1e80/moonsystemdoctor" @doctor,
+  "moonbitlang/async/socket",
+  "moonbitlang/async",
+} for "test"
