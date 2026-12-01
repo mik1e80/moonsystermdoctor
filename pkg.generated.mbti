@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mik1e80/moonsystemdoctor"
+
+// Values
+pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
+
+pub fn summarize(Array[DiagnosticResult]) -> Summary
+
+// Errors
+
+// Types and methods
+pub(all) struct DiagnosticResult {
+  rule_id : String
+  category : String
+  severity : Severity
+  finding : Finding
+  duration_ms : Int64
+}
+
+pub(all) struct Evidence {
+  key : String
+  value : String
+  sensitive : Bool
+}
+
+pub(all) struct Finding {
+  status : Status
+  code : String
+  message : String
+  evidence : Array[Evidence]
+  remediation : String
+}
+
+pub(all) enum Severity {
+  Info
+  Low
+  Medium
+  High
+  Critical
+}
+pub fn Severity::label(Self) -> String
+
+pub(all) enum Status {
+  Passed
+  Warning
+  Failed
+  Skipped
+  Unsupported
+  Error
+} derive(Eq)
+pub fn Status::equal(Self, Self) -> Bool
+pub fn Status::label(Self) -> String
+pub fn Status::not_equal(Self, Self) -> Bool
+
+pub(all) struct Summary {
+  passed : Int32
+  warning : Int32
+  failed : Int32
+  skipped : Int32
+  unsupported : Int32
+  errors : Int32
+}
+pub fn Summary::exit_code(Self, strict? : Bool) -> Int32
+
+// Type aliases
+
+// Traits
