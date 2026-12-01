@@ -1,0 +1,181 @@
+///|
+/// A root-scoped native adapter. Symlinks under the root are rejected.
+pub struct Host {
+  root : String
+  snapshot : Map[String, String]
+}
+
+///|
+pub async fn Host::new(root : String) -> Host {
+  let root = @fs.realpath(root)
+  if @fs.kind(root) != Directory {
+    raise @doctor.DoctorError("diagnostic root must be a directory")
+  }
+  let facts = @env.get_env_vars()
+  facts["doctor.os"] = match @async.platform {
+    Linux => "linux"
+    MacOS => "macos"
+    Windows => "windows"
+  }
+  facts["doctor.arch"] = @env.get_env_var("PROCESSOR_ARCHITECTURE")
+    .unwrap_or("unknown")
+    .to_lower()
+  { root, snapshot: facts, }
+}
+
+///|
+fn within_root(root : String, target : String) -> Bool {
+  let root = root.replace_all(old="\\", new="/").trim_end(chars="/").to_owned()
+  let target = target.replace_all(old="\\", new="/")
+  let (root, target) = if @async.platform is Windows {
+    (root.to_lower(), target.to_lower())
+  } else {
+    (root, target)
+  }
+  target == root || target.has_prefix(root + "/")
+}
+
+///|
+async fn Host::resolve(self : Host, relative : String) -> String? {
+  if !@doctor.safe_relative(relative) {
+    raise @doctor.DoctorError("unsafe relative path")
+  }
+  let normalized = relative.replace_all(old="\\", new="/")
+  let mut current = self.root
+  for part in normalized.split("/") {
+    current += "/" + part.to_owned()
+    let kind = @fs.kind(current, follow_symlink=false) catch {
+      err => {
+        if @async.is_being_cancelled() {
+          raise err
+        }
+        if !@fs.exists(current) {
+          return None
+        }
+        raise err
+      }
+    }
+    if kind == SymLink {
+      raise @doctor.DoctorError("symbolic links are not allowed")
+    }
+    if kind != Regular && kind != Directory {
+      raise @doctor.DoctorError("special files are not allowed")
+    }
+  }
+  let real = @fs.realpath(current)
+  if !within_root(self.root, real) {
+    raise @doctor.DoctorError("path escapes diagnostic root")
+  }
+  Some(real)
+}
+
+///|
+pub async fn Host::read(
+  self : Host,
+  relative : String,
+  limit~ : Int32 = 65536,
+) -> String {
+  if limit < 1 || limit > 1048576 {
+    raise @doctor.DoctorError("invalid file size limit")
+  }
+  let path = self
+    .resolve(relative)
+    .unwrap_or_else(() => raise @doctor.DoctorError("file is missing"))
+  if @fs.kind(path) != Regular {
+    raise @doctor.DoctorError("only regular files may be read")
+  }
+  let file = @fs.open(path, mode=ReadOnly)
+  defer file.close()
+  let buffer : FixedArray[Byte] = FixedArray::make(limit + 1, b'\x00')
+  let mut used = 0
+  while used < buffer.length() {
+    let count = file.read(buffer, offset=used, max_len=buffer.length() - used)
+    if count == 0 {
+      break
+    }
+    used += count
+  }
+  if used > limit {
+    raise @doctor.DoctorError("file exceeds size limit")
+  }
+  @utf8.decode(Bytes::makei(used, i => buffer[i]))
+}
+
+///|
+async fn Host::file_probe(
+  self : Host,
+  relative : String,
+  access : @doctor.Access,
+) -> @doctor.Finding {
+  if !@doctor.safe_relative(relative) {
+    return @doctor.finding(
+      Failed,
+      "path_unsafe",
+      "Path is outside the allowed relative-path policy",
+    )
+  }
+  let path = self.resolve(relative) catch {
+    err => {
+      if @async.is_being_cancelled() {
+        raise err
+      }
+      return @doctor.finding(
+        Error,
+        "path_access",
+        "Path could not be safely resolved",
+        remediation="Check symlinks, permissions and the diagnostic root",
+      )
+    }
+  }
+  let path = match path {
+    None =>
+      return @doctor.finding(Failed, "file_missing", "Required path is absent")
+    Some(path) => path
+  }
+  let allowed = match access {
+    Exists => true
+    Read => @fs.can_read(path)
+    Write => @fs.can_write(path)
+    Execute => @fs.can_execute(path)
+  }
+  if allowed {
+    @doctor.finding(
+      Passed,
+      "file_accessible",
+      "Requested path access is available",
+    )
+  } else {
+    @doctor.finding(
+      Failed,
+      "file_permission",
+      "Requested access permission is unavailable",
+      remediation="Check access rights for the current user",
+    )
+  }
+}
+
+///|
+pub impl @doctor.Platform for Host with fn facts(self) {
+  self.snapshot.copy()
+}
+
+///|
+pub impl @doctor.Platform for Host with fn read_text(self, path, limit) {
+  self.read(path, limit~)
+}
+
+///|
+pub impl @doctor.Platform for Host with fn inspect(self, probe) {
+  match probe {
+    File(path, mode) => self.file_probe(path, mode)
+    _ =>
+      @doctor.finding(
+        Unsupported,
+        "unsupported",
+        "Native capability has not been enabled",
+      )
+  }
+}
+
+///|
+pub extend Host with @doctor.Platform::{facts, read_text, inspect}

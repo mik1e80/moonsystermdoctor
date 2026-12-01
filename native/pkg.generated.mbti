@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mik1e80/moonsystemdoctor/native"
+
+import {
+  "mik1e80/moonsystemdoctor",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Host {
+  root : String
+  snapshot : Map[String, String]
+}
+pub fn Host::facts(Self) -> Map[String, String]
+pub async fn Host::inspect(Self, @moonsystemdoctor.Probe) -> @moonsystemdoctor.Finding
+pub async fn Host::new(String) -> Self
+pub async fn Host::read(Self, String, limit? : Int32) -> String
+pub async fn Host::read_text(Self, String, Int32) -> String
+pub impl @moonsystemdoctor.Platform for Host
+
+// Type aliases
+
+// Traits
