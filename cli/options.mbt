@@ -17,6 +17,7 @@ pub struct Options {
   allow_network : Bool
   strict : Bool
   budget_ms : Int32
+  jobs : Int32
 }
 
 ///|
@@ -35,6 +36,7 @@ pub fn help() -> String {
     #|  --format FORMAT       text, json or markdown
     #|  --allow-network       allow only the configured DNS/TCP targets
     #|  --strict              exit 1 for warnings, skips or unsupported checks
+    #|  --jobs N              concurrent checks, 1..32 (default: 1)
     #|  --budget-ms N         total run budget, 1..3600000 ms (default: 120000)
     #|Exit codes: 0 healthy; 1 diagnostic issues; 2 invalid input or execution error.
   message
@@ -78,6 +80,7 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
       | "--profile"
       | "--category"
       | "--format"
+      | "--jobs"
       | "--budget-ms" => {
         let value = args
           .get(index + 1)
@@ -123,6 +126,12 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
       n
     }
   }
+  let jobs = @string.parse_int(options.get("--jobs").unwrap_or("1")) catch {
+    _ => raise @doctor.DoctorError("invalid concurrency limit")
+  }
+  if jobs < 1 || jobs > 32 {
+    raise @doctor.DoctorError("concurrency limit out of range")
+  }
   {
     command,
     root: options.get("--root").unwrap_or("."),
@@ -133,5 +142,6 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
     allow_network: flags.contains("--allow-network"),
     strict: flags.contains("--strict"),
     budget_ms,
+    jobs,
   }
 }

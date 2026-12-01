@@ -30,6 +30,7 @@ pub struct Options {
   allow_network : Bool
   strict : Bool
   budget_ms : Int32
+  jobs : Int32
 }
 
 // Type aliases

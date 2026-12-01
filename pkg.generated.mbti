@@ -161,7 +161,7 @@ pub fn Registry::list(Self) -> Array[Rule]
 pub fn Registry::new(max_rules? : Int32) -> Self raise DoctorError
 pub fn Registry::plan(Self, selected? : Array[String]) -> Array[Rule] raise DoctorError
 pub fn Registry::register(Self, Rule) -> Unit raise DoctorError
-pub async fn Registry::run(Self, Context, selected? : Array[String], cancellation? : Cancellation, budget_ms? : Int32) -> Array[DiagnosticResult]
+pub async fn Registry::run(Self, Context, selected? : Array[String], cancellation? : Cancellation, budget_ms? : Int32, jobs? : Int32) -> Array[DiagnosticResult]
 pub fn Registry::set_enabled(Self, String, Bool) -> Unit raise DoctorError
 pub fn Registry::unregister(Self, String) -> Unit raise DoctorError
 

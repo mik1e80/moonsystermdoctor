@@ -35,7 +35,12 @@ async fn run() -> Int32 {
     category?=options.category,
   )
   let ctx = config.context(host, allow_network=options.allow_network)
-  let results = config.registry.run(ctx, selected~, budget_ms=options.budget_ms)
+  let results = config.registry.run(
+    ctx,
+    selected~,
+    budget_ms=options.budget_ms,
+    jobs=options.jobs,
+  )
   println(
     @core.render_report(
       results,
