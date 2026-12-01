@@ -1,0 +1,137 @@
+///|
+pub(all) enum Command {
+  Check
+  Rules
+  Version
+  Help
+}
+
+///|
+pub struct Options {
+  command : Command
+  root : String
+  config : String?
+  profile : String?
+  category : String?
+  format : String
+  allow_network : Bool
+  strict : Bool
+  budget_ms : Int32
+}
+
+///|
+pub fn help() -> String {
+  let message =
+    #|MoonSystemDoctor 0.1.0 — read-only development environment diagnostics
+    #|Usage:
+    #|  moon-system-doctor check [options]
+    #|  moon-system-doctor rules list [--root PATH] [--config FILE]
+    #|  moon-system-doctor version
+    #|Options:
+    #|  --root PATH           diagnostic root (default: current directory)
+    #|  --config FILE         root-relative doctor JSON; replaces built-in rules
+    #|  --profile NAME        declared profile (built-in: development, ci)
+    #|  --category NAME       select a category, including its prerequisites
+    #|  --format FORMAT       text, json or markdown
+    #|  --allow-network       allow only the configured DNS/TCP targets
+    #|  --strict              exit 1 for warnings, skips or unsupported checks
+    #|  --budget-ms N         total run budget, 1..3600000 ms (default: 120000)
+    #|Exit codes: 0 healthy; 1 diagnostic issues; 2 invalid input or execution error.
+  message
+}
+
+///|
+/// Arguments exclude the executable name. Unknown and duplicate options are errors.
+pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
+  if args.length() > 128 || args.iter().any(a => a.length() > 4096) {
+    raise @doctor.DoctorError("arguments exceed limits")
+  }
+  let command : Command = match args.get(0) {
+    None | Some("help" | "--help" | "-h") => Help
+    Some("version" | "--version") => Version
+    Some("check") => Check
+    Some("rules") => Rules
+    _ => raise @doctor.DoctorError("unknown command; use --help")
+  }
+  let mut index = if command is Rules {
+    if args.get(1) != Some("list") {
+      raise @doctor.DoctorError("expected rules list")
+    }
+    2
+  } else {
+    1
+  }
+  let options : Map[String, String] = Map([])
+  let flags : Map[String, Bool] = Map([])
+  while index < args.length() {
+    let key = args[index]
+    if options.contains(key) || flags.contains(key) {
+      raise @doctor.DoctorError("duplicate CLI option")
+    }
+    match key {
+      "--allow-network" | "--strict" => {
+        flags[key] = true
+        index += 1
+      }
+      "--root"
+      | "--config"
+      | "--profile"
+      | "--category"
+      | "--format"
+      | "--budget-ms" => {
+        let value = args
+          .get(index + 1)
+          .unwrap_or_else(() => {
+            raise @doctor.DoctorError("missing CLI option value")
+          })
+        if value.is_empty() || value.has_prefix("--") {
+          raise @doctor.DoctorError("invalid CLI option value")
+        }
+        options[key] = value
+        index += 2
+      }
+      _ => raise @doctor.DoctorError("unknown CLI option; use --help")
+    }
+  }
+  if (command is Help || command is Version) && args.length() > 1 {
+    raise @doctor.DoctorError("this command takes no options")
+  }
+  if command is Rules &&
+    (
+      flags.length() > 0 ||
+      options.keys().any(k => k != "--root" && k != "--config")
+    ) {
+    raise @doctor.DoctorError("rules list accepts only --root and --config")
+  }
+  let format = options.get("--format").unwrap_or("text")
+  if !["text", "json", "markdown"].contains(format) {
+    raise @doctor.DoctorError("unknown report format")
+  }
+  let config = options.get("--config")
+  if config is Some(path) && !@doctor.safe_relative(path) {
+    raise @doctor.DoctorError("config must be a safe root-relative path")
+  }
+  let budget_ms = match options.get("--budget-ms") {
+    None => 120000
+    Some(value) => {
+      let n = @string.parse_int(value) catch {
+        _ => raise @doctor.DoctorError("invalid run budget")
+      }
+      if n < 1 || n > 3600000 {
+        raise @doctor.DoctorError("run budget out of range")
+      }
+      n
+    }
+  }
+  {
+    command,
+    root: options.get("--root").unwrap_or("."),
+    config,
+    profile: options.get("--profile"),
+    category: options.get("--category"),
+    format,
+    allow_network: flags.contains("--allow-network"),
+    strict: flags.contains("--strict"),
+    budget_ms,
+  }
+}

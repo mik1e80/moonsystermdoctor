@@ -1,0 +1,10 @@
+import {
+  "mik1e80/moonsystemdoctor" @core,
+  "mik1e80/moonsystemdoctor/cli",
+  "mik1e80/moonsystemdoctor/native",
+  "moonbitlang/core/env",
+  "moonbitlang/async/stdio",
+  "moonbitlang/async",
+}
+
+pkgtype(kind: "executable")
