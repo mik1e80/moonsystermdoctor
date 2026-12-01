@@ -1,0 +1,6 @@
+import {
+  "mik1e80/moonsystemdoctor" @doctor,
+  "moonbitlang/async",
+}
+
+pkgtype(kind: "executable")

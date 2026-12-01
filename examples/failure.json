@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "rules": [
+    { "id": "missing.file", "type": "filesystem", "path": "not-installed/required.json" },
+    { "id": "blocked.dependency", "type": "dependency", "package": "example/missing", "constraint": "^1.0.0", "dependencies": ["missing.file"] },
+    { "id": "independent.platform", "type": "platform" }
+  ]
+}

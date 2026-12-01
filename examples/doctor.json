@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "inventory": { "example/library": "1.2.3" },
+  "rules": [
+    { "id": "environment.platform", "type": "platform" },
+    { "id": "toolchain.moon", "type": "tool", "tool": "moon", "constraint": "*" },
+    { "id": "filesystem.module", "type": "filesystem", "path": "moon.mod", "access": "read" },
+    { "id": "configuration.application", "type": "configuration", "path": "examples/application.json", "fields": [
+      { "path": ["server", "mode"], "type": "text", "allowed": ["local", "ci"] }
+    ] },
+    { "id": "dependency.example", "type": "dependency", "package": "example/library", "constraint": "^1.0.0", "dependencies": ["filesystem.module"] },
+    { "id": "network.localhost", "type": "dns", "host": "localhost", "timeout_ms": 2000 },
+    { "id": "resources.cpu", "type": "resource", "metric": "cpu_count", "minimum": 1 }
+  ],
+  "profiles": {
+    "development": ["environment.platform", "toolchain.moon", "filesystem.module", "configuration.application", "dependency.example", "resources.cpu"],
+    "network": ["network.localhost"]
+  }
+}
