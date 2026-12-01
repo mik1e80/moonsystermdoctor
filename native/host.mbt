@@ -44,8 +44,12 @@ async fn Host::resolve(self : Host, relative : String) -> String? {
   let mut current = self.root
   for part in normalized.split("/") {
     current += "/" + part.to_owned()
-    let kind = @fs.kind(current, follow_symlink=false) catch {
-      err => {
+    let observed = Ok(@fs.kind(current, follow_symlink=false)) catch {
+      err => Err(err)
+    }
+    let kind = match observed {
+      Ok(kind) => kind
+      Err(err) => {
         if @async.is_being_cancelled() {
           raise err
         }
@@ -168,6 +172,7 @@ pub impl @doctor.Platform for Host with fn read_text(self, path, limit) {
 pub impl @doctor.Platform for Host with fn inspect(self, probe) {
   match probe {
     File(path, mode) => self.file_probe(path, mode)
+    Tool(name, constraint) => self.tool_probe(name, constraint)
     _ =>
       @doctor.finding(
         Unsupported,

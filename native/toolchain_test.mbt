@@ -1,0 +1,8 @@
+///|
+async test "native tool probes use fixed arguments and execute the real Moon toolchain" {
+  let host = @native.Host::new(".")
+  let denied = host.inspect(Tool("cmd.exe /c whoami", "*"))
+  assert_eq(denied.code, "tool_denied")
+  let result = @async.with_timeout(5000, () => host.inspect(Tool("moon", "*")))
+  assert_eq(result.code, "tool_ready")
+}
