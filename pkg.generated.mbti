@@ -6,7 +6,15 @@ pub fn conditional(Rule, Condition) -> Rule
 
 pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
 
+pub fn environment_rule(String, String, expected? : String) -> Rule
+
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
+
+pub fn inspect_path(String, String, windows? : Bool) -> Finding
+
+pub fn path_rule(String, String, windows? : Bool) -> Rule
+
+pub fn platform_rule() -> Rule
 
 pub fn rule(String, String, async (Context) -> Finding, name? : String, severity? : Severity, priority? : Int32, dependencies? : Array[String], enabled? : Bool, timeout_ms? : Int32) -> Rule
 
