@@ -1,0 +1,58 @@
+///|
+test "SemVer precedence and bounded conjunctive constraints" {
+  let ordered = [
+    "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
+    "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0",
+  ]
+  for i in 1..<ordered.length() {
+    assert_true(
+      @moonsystemdoctor.Version::parse(ordered[i - 1]).compare(
+        @moonsystemdoctor.Version::parse(ordered[i]),
+      ) <
+      0,
+    )
+  }
+  assert_eq(
+    @moonsystemdoctor.Version::parse("1.0.0+build.2").compare(
+      @moonsystemdoctor.Version::parse("1.0.0"),
+    ),
+    0,
+  )
+  let req = @moonsystemdoctor.Requirement::parse("^0.2.3 >=0.2.5")
+  assert_true(req.accepts(@moonsystemdoctor.Version::parse("0.2.9")))
+  assert_false(req.accepts(@moonsystemdoctor.Version::parse("0.3.0")))
+  assert_false(req.accepts(@moonsystemdoctor.Version::parse("0.2.6-beta")))
+  assert_true(
+    @moonsystemdoctor.Requirement::parse(">=2.0.0 <1.0.0").conflicts(),
+  )
+  for invalid in ["01.0.0", "1.0", "1.0.0-01", "1.0.0+"] {
+    assert_true(
+      try {
+        @moonsystemdoctor.Version::parse(invalid) |> ignore
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}
+
+///|
+async test "dependency distinguishes missing mismatch conflict and malformed inventory" {
+  let registry = @moonsystemdoctor.Registry::new()
+  registry.register(
+    @moonsystemdoctor.dependency_rule("dep", "example/lib", ">=1.0.0 <2.0.0"),
+  )
+  let missing = registry.run(@moonsystemdoctor.context())
+  assert_eq(missing[0].finding.code, "dependency_missing")
+  let bad = registry.run(
+    @moonsystemdoctor.context(facts={
+      "dependency.example/lib": "not-a-version",
+    }),
+  )
+  assert_eq(bad[0].finding.code, "dependency_invalid_version")
+  let mismatch = registry.run(
+    @moonsystemdoctor.context(facts={ "dependency.example/lib": "2.0.0" }),
+  )
+  assert_eq(mismatch[0].finding.code, "dependency_mismatch")
+}

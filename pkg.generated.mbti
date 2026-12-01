@@ -6,6 +6,8 @@ pub fn conditional(Rule, Condition) -> Rule
 
 pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
 
+pub fn dependency_rule(String, String, String) -> Rule raise DoctorError
+
 pub fn environment_rule(String, String, expected? : String) -> Rule
 
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
@@ -82,6 +84,15 @@ pub async fn Registry::run(Self, Context, selected? : Array[String], cancellatio
 pub fn Registry::set_enabled(Self, String, Bool) -> Unit raise DoctorError
 pub fn Registry::unregister(Self, String) -> Unit raise DoctorError
 
+pub struct Requirement {
+  lower : (Version, Bool)?
+  upper : (Version, Bool)?
+  prerelease_cores : Array[(Int32, Int32, Int32)]
+}
+pub fn Requirement::accepts(Self, Version) -> Bool
+pub fn Requirement::conflicts(Self) -> Bool
+pub fn Requirement::parse(String) -> Self raise DoctorError
+
 pub(all) struct Rule {
   id : String
   name : String
@@ -124,6 +135,15 @@ pub(all) struct Summary {
   errors : Int32
 }
 pub fn Summary::exit_code(Self, strict? : Bool) -> Int32
+
+pub struct Version {
+  major : Int32
+  minor : Int32
+  patch : Int32
+  prerelease : Array[String]
+}
+pub fn Version::compare(Self, Self) -> Int32
+pub fn Version::parse(String) -> Self raise DoctorError
 
 // Type aliases
 
