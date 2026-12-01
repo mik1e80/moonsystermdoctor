@@ -8,6 +8,8 @@ pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
 
 pub fn dependency_rule(String, String, String) -> Rule raise DoctorError
 
+pub fn display_text(String, limit? : Int32) -> String
+
 pub fn environment_rule(String, String, expected? : String) -> Rule
 
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
@@ -16,11 +18,21 @@ pub fn inspect_path(String, String, windows? : Bool) -> Finding
 
 pub fn path_rule(String, String, windows? : Bool) -> Rule
 
+pub fn platform_check(String, String, &Platform, Probe, timeout_ms? : Int32) -> Rule
+
 pub fn platform_rule() -> Rule
+
+pub fn probe_key(Probe) -> String
 
 pub fn rule(String, String, async (Context) -> Finding, name? : String, severity? : Severity, priority? : Int32, dependencies? : Array[String], enabled? : Bool, timeout_ms? : Int32) -> Rule
 
+pub fn safe_relative(String) -> Bool
+
+pub fn sensitive_key(String) -> Bool
+
 pub fn summarize(Array[DiagnosticResult]) -> Summary
+
+pub fn validate_input(String, max_bytes? : Int32, max_depth? : Int32) -> Unit raise DoctorError
 
 // Errors
 pub(all) suberror DoctorError {
@@ -28,6 +40,13 @@ pub(all) suberror DoctorError {
 }
 
 // Types and methods
+pub(all) enum Access {
+  Exists
+  Read
+  Write
+  Execute
+}
+
 pub struct Cancellation {
   // private fields
 }
@@ -69,6 +88,25 @@ pub(all) struct Finding {
   message : String
   evidence : Array[Evidence]
   remediation : String
+}
+
+pub struct MockPlatform {
+  snapshot : Map[String, String]
+  observations : Map[String, Finding]
+  files : Map[String, String]
+}
+pub fn MockPlatform::facts(Self) -> Map[String, String]
+pub async fn MockPlatform::inspect(Self, Probe) -> Finding
+pub fn MockPlatform::new(facts? : Map[String, String], observations? : Map[String, Finding], files? : Map[String, String]) -> Self
+pub async fn MockPlatform::read_text(Self, String, Int32) -> String
+pub impl Platform for MockPlatform
+
+pub(all) enum Probe {
+  File(String, Access)
+  Tool(String, String)
+  Dns(String)
+  Tcp(String, Int32)
+  Resource(String, Int64)
 }
 
 pub struct Registry {
@@ -148,3 +186,8 @@ pub fn Version::parse(String) -> Self raise DoctorError
 // Type aliases
 
 // Traits
+pub(open) trait Platform {
+  fn facts(Self) -> Map[String, String]
+  async fn inspect(Self, Probe) -> Finding
+  async fn read_text(Self, String, Int32) -> String
+}
