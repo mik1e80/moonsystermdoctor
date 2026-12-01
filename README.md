@@ -1,5 +1,86 @@
 # MoonSystemDoctor
 
-基于 MoonBit 的只读开发环境诊断库与 CLI。核心目标是可组合规则、真实环境检查、可解释结果和确定性报告。
+Modular development environment diagnostics, implemented primarily in MoonBit.
 
-本仓库正在按 [实施清单](docs/implementation.md) 逐模块建设；兼容性以实测记录为准。
+MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖、文件、配置和网络检查组织成可组合规则，输出证据、稳定错误码和修复建议。适用于项目启动前检查及 CI 环境预检。
+
+仓库地址保留 `moonsystermdoctor` 的既有拼写；产品名为 MoonSystemDoctor，模块名为 `mik1e80/moonsystemdoctor`。
+
+## 已实现
+
+| 能力 | 实现范围 |
+|---|---|
+| 核心模型 | Passed / Warning / Failed / Skipped / Unsupported / Error，严重程度、证据、建议、耗时 |
+| 规则与调度 | 注册/注销/启停、优先级、DAG 验证、依赖阻塞、单项错误隔离、异步超时、取消令牌、总预算 |
+| 条件 | 有界 AND / OR / NOT、变量存在性与相等判断 |
+| 环境与工具链 | OS/架构、环境变量、PATH 完整条目检查，包括 moon/moonc/git/cc/clang/gcc 的版本命令 |
+| 依赖 | 显式观测清单、严格 SemVer、比较/^/~/合取约束、矛盾边界判断 |
+| 文件与配置 | 根目录约束、拒绝符号链接和特殊文件、有界 UTF-8 读取、权限检查、JSON 字段类型与枚举 |
+| 网络与资源 | 显式授权的 DNS/TCP；CPU 数量、可用内存、根目录所在磁盘可用空间 |
+| 报告与 CLI | Text/JSON/Markdown、敏感证据脱敏、profile/category/config、稳定退出码 |
+
+资源计数器使用一个小型 C 系统接口文件；规则、解析、版本判断、调度、CLI、报告和验证脚本均为 MoonBit。
+平台验证范围见 [兼容性](docs/compatibility.md)，安全限制见 [安全模型](docs/security.md)。
+
+## 快速开始
+
+需要 MoonBit 编译器 `0.10.17+d971670cd`（本仓库固定验证版本）、Native C 编译器及 Git。CI 使用相同版本，不自动升级本机工具链。
+
+```sh
+git clone https://github.com/mik1e80/moonsystermdoctor.git
+cd moonsystermdoctor
+moon update
+moon check --target native --deny-warn
+moon run cmd/doctor -- check
+moon run cmd/doctor -- rules list
+moon run cmd/doctor -- version
+```
+
+默认检查 OS/架构、Moon、MoonBit 编译器、Git、`moon.mod` 可读性和三项资源。检查其他项目可使用 `--root /path/to/project`。使用旧格式的项目可自行声明 `moon.mod.json` 文件规则。网络探测需要显式启用。
+
+```sh
+moon run cmd/doctor -- check --config examples/doctor.json --profile development
+moon run cmd/doctor -- check --category toolchain --format json
+moon run cmd/doctor -- check --config examples/doctor.json --profile network --allow-network
+moon run cmd/doctor -- check --config examples/doctor.json --profile development --format markdown
+moon run cmd/doctor -- check --config examples/failure.json
+```
+
+最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 中的依赖版本为演示观测数据，不声称已安装该软件包。
+
+## 构建独立 CLI
+
+```sh
+moon build --target native --release cmd/doctor
+```
+
+产物：`_build/native/release/build/cmd/doctor/doctor.exe`（Moon 的 Native 产物在 Unix 上也使用此扩展名）。可将其复制/重命名为 `moon-system-doctor`，Windows 使用 `.exe`。
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 无失败或执行异常；默认允许警告/跳过/不支持 |
+| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported |
+| 2 | 参数/配置错误或规则执行 Error；高于诊断失败优先级 |
+
+## 库和扩展规则
+
+模块尚未发布到 Mooncakes；当前请通过源码和示例验证，勿假设 `moon add` 已可用。
+`examples/custom_rule/main.mbt` 展示第三方包如何定义异步回调、注册并运行规则：
+
+```sh
+moon run examples/basic
+moon run examples/custom_rule
+```
+
+公开 API 由根目录及各包的 `pkg.generated.mbti` 描述。宿主集成可实现 `Platform` Trait，或使用 `MockPlatform` 构造可重复故障环境。
+
+## 验证与文档
+
+按本次开发要求，仅执行指定关键测试和 CLI 验证，不运行全量测试。三平台 CI 也使用明确文件选择。具体命令和证据见 [测试说明](docs/testing.md)。
+
+- [架构](docs/architecture.md) · [功能边界](docs/scope.md) · [规则格式与扩展](docs/rule-format.md)
+- [安全模型](docs/security.md) · [兼容性](docs/compatibility.md) · [实施映射](docs/implementation.md)
+- [生态差异与参考](docs/ecosystem.md) · [一页项目申报说明](docs/proposal.md) · [发布准备](docs/releasing.md)
+- [贡献指南](CONTRIBUTING.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [路线图](ROADMAP.md)
+
+Apache-2.0，见 [LICENSE](LICENSE)。
