@@ -2,6 +2,8 @@
 package "mik1e80/moonsystemdoctor"
 
 // Values
+pub fn conditional(Rule, Condition) -> Rule
+
 pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
 
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
@@ -21,6 +23,16 @@ pub struct Cancellation {
 }
 pub fn Cancellation::cancel(Self) -> Unit
 pub fn Cancellation::new() -> Self
+
+pub(all) enum Condition {
+  Always
+  Present(String)
+  Equals(String, String)
+  All(Array[Condition])
+  Any(Array[Condition])
+  Not(Condition)
+}
+pub fn Condition::evaluate(Self, Map[String, String], max_depth? : Int32, max_nodes? : Int32) -> Bool raise DoctorError
 
 pub(all) struct Context {
   facts : Map[String, String]
