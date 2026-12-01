@@ -157,7 +157,9 @@ fn decode_fields(value : Json) -> Array[Field] raise DoctorError {
   }
   items.map(item => {
     let map = object(item)
-    known_fields(map, ["path", "type", "required", "allowed"])
+    known_fields(map, [
+      "path", "type", "required", "allowed", "minimum", "maximum", "requires",
+    ])
     let path = strings(required(map, "path"), 16)
     if path.is_empty() {
       raise DoctorError("field path cannot be empty")
@@ -174,7 +176,32 @@ fn decode_fields(value : Json) -> Array[Field] raise DoctorError {
       None => []
       Some(v) => strings(v, 128)
     }
-    field(path, kind, required=bool_field(map, "required", true), allowed~)
+    fn number(key : String) -> Double? raise DoctorError {
+      match map.get(key) {
+        None => None
+        Some(Number(n, ..)) if !n.is_inf() && !n.is_nan() => Some(n)
+        _ => raise DoctorError("expected finite field bound")
+      }
+    }
+    let requires = match map.get("requires") {
+      None => []
+      Some(items) => {
+        let paths = array(items)
+        if paths.length() > 64 {
+          raise DoctorError("too many field prerequisites")
+        }
+        paths.map(p => strings(p, 16))
+      }
+    }
+    field(
+      path,
+      kind,
+      required=bool_field(map, "required", true),
+      allowed~,
+      minimum?=number("minimum"),
+      maximum?=number("maximum"),
+      requires~,
+    )
   })
 }
 
@@ -190,7 +217,8 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
   let extra = match kind {
     "environment" => ["key", "expected"]
     "path" => ["directory"]
-    "tool" | "dependency" => ["tool", "package", "constraint"]
+    "tool" => ["tool", "constraint"]
+    "dependency" => ["package", "constraint", "snapshot", "source"]
     "filesystem" => ["path", "access"]
     "configuration" => ["path", "fields"]
     "dns" => ["host"]
@@ -214,12 +242,7 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
         windows=platform.facts().get("doctor.os") == Some("windows"),
       )
     "platform" => { ..platform_rule(), id, }
-    "dependency" =>
-      dependency_rule(
-        id,
-        text_field(map, "package"),
-        text_field(map, "constraint"),
-      )
+    "dependency" => decode_dependency(id, map, platform)
     "tool" => {
       let constraint = optional_text(map, "constraint", "*")
       Requirement::parse(constraint) |> ignore

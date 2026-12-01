@@ -13,6 +13,9 @@ pub(all) struct Field {
   kind : FieldType
   required : Bool
   allowed : Array[String]
+  minimum : Double?
+  maximum : Double?
+  requires : Array[Array[String]]
 }
 
 ///|
@@ -21,8 +24,11 @@ pub fn field(
   kind : FieldType,
   required~ : Bool = true,
   allowed~ : Array[String] = [],
+  minimum? : Double,
+  maximum? : Double,
+  requires~ : Array[Array[String]] = [],
 ) -> Field {
-  { path, kind, required, allowed, }
+  { path, kind, required, allowed, minimum, maximum, requires, }
 }
 
 ///|
@@ -74,6 +80,40 @@ pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
     if field.path.is_empty() || field.path.length() > 16 {
       return finding(Error, "config_schema", "Invalid field path")
     }
+    let location = field.path
+      .map(segment => {
+        segment.replace_all(old="~", new="~0").replace_all(old="/", new="~1")
+      })
+      .join("/")
+    let evidence = [
+      { key: "json_pointer", value: "/" + location, sensitive: false, },
+    ]
+    if (field.minimum is Some(_) || field.maximum is Some(_)) &&
+      !(field.kind is Number) {
+      return finding(
+        Error,
+        "config_schema",
+        "Bounds require a number field",
+        evidence~,
+      )
+    }
+    if field.minimum is Some(lo) && field.maximum is Some(hi) && lo > hi {
+      return finding(
+        Error,
+        "config_schema",
+        "Minimum exceeds maximum",
+        evidence~,
+      )
+    }
+    if field.requires.length() > 64 ||
+      field.requires.iter().any(p => p.is_empty() || p.length() > 16) {
+      return finding(
+        Error,
+        "config_schema",
+        "Invalid required field paths",
+        evidence~,
+      )
+    }
     match json_at(value, field.path) {
       None =>
         if field.required {
@@ -81,6 +121,7 @@ pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
             Failed,
             "config_required",
             "A required configuration field is missing",
+            evidence~,
             remediation="Consult the project's configuration schema",
           )
         }
@@ -98,7 +139,31 @@ pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
             Failed,
             "config_type",
             "A configuration field has the wrong type",
+            evidence~,
           )
+        }
+        if item is Number(n, ..) {
+          if (field.minimum is Some(lo) && n < lo) ||
+            (field.maximum is Some(hi) && n > hi) {
+            return finding(
+              Failed,
+              "config_range",
+              "Number is outside the allowed range",
+              evidence~,
+              remediation="Check the field bounds in the project schema",
+            )
+          }
+        }
+        for dependency in field.requires {
+          if json_at(value, dependency) is None {
+            return finding(
+              Failed,
+              "config_dependency",
+              "A field requires another configuration field",
+              evidence~,
+              remediation="Provide the related field required by the project schema",
+            )
+          }
         }
         if !field.allowed.is_empty() {
           match item {
@@ -108,6 +173,7 @@ pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
                   Failed,
                   "config_value",
                   "A configuration field has a disallowed value",
+                  evidence~,
                 )
               }
             _ =>
@@ -138,6 +204,7 @@ pub fn configuration_rule(
     ..f,
     path: f.path.copy(),
     allowed: f.allowed.copy(),
+    requires: f.requires.map(p => p.copy()),
   })
   rule(id, "configuration", _ => {
     let text = platform.read_text(path, 65536) catch {

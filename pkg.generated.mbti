@@ -16,7 +16,7 @@ pub fn display_text(String, limit? : Int32) -> String
 
 pub fn environment_rule(String, String, expected? : String) -> Rule
 
-pub fn field(Array[String], FieldType, required? : Bool, allowed? : Array[String]) -> Field
+pub fn field(Array[String], FieldType, required? : Bool, allowed? : Array[String], minimum? : Double, maximum? : Double, requires? : Array[Array[String]]) -> Field
 
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
 
@@ -29,6 +29,8 @@ pub fn platform_check(String, String, &Platform, Probe, timeout_ms? : Int32) -> 
 pub fn platform_rule() -> Rule
 
 pub fn probe_key(Probe) -> String
+
+pub fn read_moon_dependency(String, String) -> (String, String)? raise DoctorError
 
 pub fn remediation_for(String) -> String
 
@@ -110,6 +112,9 @@ pub(all) struct Field {
   kind : FieldType
   required : Bool
   allowed : Array[String]
+  minimum : Double?
+  maximum : Double?
+  requires : Array[Array[String]]
 }
 
 pub(all) enum FieldType {
