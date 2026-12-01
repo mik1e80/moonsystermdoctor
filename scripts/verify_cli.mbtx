@@ -1,0 +1,36 @@
+----
+import {
+  "moonbitlang/async@0.22.5",
+  "moonbitlang/async@0.22.5/fs",
+  "moonbitlang/async@0.22.5/process",
+  "moonbitlang/core/json",
+}
+----
+
+async fn main {
+  let executable = "_build/native/debug/build/cmd/doctor/doctor.exe"
+  let cases = [
+    ("version", ["version"], 0),
+    ("list", ["rules", "list"], 0),
+    ("default", ["check", "--format", "json"], 0),
+    ("configured", ["check", "--config", "examples/doctor.json", "--profile", "development", "--format", "json"], 0),
+    ("network-disabled", ["check", "--config", "examples/doctor.json", "--profile", "network", "--strict", "--format", "json"], 1),
+    ("failure-isolation", ["check", "--config", "examples/failure.json", "--format", "json"], 1),
+    ("invalid-input", ["check", "--unknown"], 2),
+    ("invalid-profile", ["check", "--profile", "absent"], 2),
+  ]
+  let evidence : Array[Json] = []
+  for (name, args, expected) in cases {
+    let (code, stdout, stderr) = @async.with_timeout(15000, () => @process.collect_output(executable, args, no_console_window=true))
+    if code != expected { fail("CLI case \{name}: expected \{expected}, observed \{code}; \{stderr.text()}") }
+    let output = stdout.text()
+    if args.contains("json") { @json.parse(output) |> ignore }
+    if name == "failure-isolation" {
+      if !output.contains("dependency_blocked") || !output.contains("platform_identity") { fail("CLI did not isolate a failed prerequisite") }
+    }
+    evidence.push({"case": name, "exit_code": code, "expected": expected})
+    println("CLI \{name}: passed (exit \{code})")
+  }
+  @fs.mkdir("_build/evidence", recursive=true, allow_exist=true)
+  @fs.write_file("_build/evidence/cli.json", Json::array(evidence).stringify(indent=2))
+}

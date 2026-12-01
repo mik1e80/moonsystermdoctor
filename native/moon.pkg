@@ -12,6 +12,7 @@ import {
   "mik1e80/moonsystemdoctor" @doctor,
   "moonbitlang/async/socket",
   "moonbitlang/async",
+  "moonbitlang/async/fs",
 } for "test"
 
 options(
