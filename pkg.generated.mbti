@@ -8,6 +8,8 @@ pub fn configuration_rule(String, &Platform, String, Array[Field]) -> Rule raise
 
 pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
 
+pub fn default_configuration(&Platform) -> Configuration raise DoctorError
+
 pub fn dependency_rule(String, String, String) -> Rule raise DoctorError
 
 pub fn display_text(String, limit? : Int32) -> String
@@ -72,6 +74,15 @@ pub(all) enum Condition {
   Not(Condition)
 }
 pub fn Condition::evaluate(Self, Map[String, String], max_depth? : Int32, max_nodes? : Int32) -> Bool raise DoctorError
+
+pub struct Configuration {
+  registry : Registry
+  inventory : Map[String, String]
+  profiles : Map[String, Array[String]]
+}
+pub fn Configuration::context(Self, &Platform, allow_network? : Bool) -> Context
+pub fn Configuration::parse(String, &Platform) -> Self raise DoctorError
+pub fn Configuration::selection(Self, profile? : String, category? : String) -> Array[String] raise DoctorError
 
 pub(all) struct Context {
   facts : Map[String, String]
