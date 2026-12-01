@@ -2,13 +2,25 @@
 package "mik1e80/moonsystemdoctor"
 
 // Values
+pub fn context(facts? : Map[String, String], allow_network? : Bool) -> Context
+
 pub fn finding(Status, String, String, evidence? : Array[Evidence], remediation? : String) -> Finding
+
+pub fn rule(String, String, async (Context) -> Finding, name? : String, severity? : Severity, priority? : Int32, dependencies? : Array[String], enabled? : Bool, timeout_ms? : Int32) -> Rule
 
 pub fn summarize(Array[DiagnosticResult]) -> Summary
 
 // Errors
+pub suberror DoctorError {
+  DoctorError(String)
+}
 
 // Types and methods
+pub(all) struct Context {
+  facts : Map[String, String]
+  allow_network : Bool
+}
+
 pub(all) struct DiagnosticResult {
   rule_id : String
   category : String
@@ -29,6 +41,29 @@ pub(all) struct Finding {
   message : String
   evidence : Array[Evidence]
   remediation : String
+}
+
+pub struct Registry {
+  rules : Array[Rule]
+  max_rules : Int32
+}
+pub fn Registry::get(Self, String) -> Rule?
+pub fn Registry::list(Self) -> Array[Rule]
+pub fn Registry::new(max_rules? : Int32) -> Self raise DoctorError
+pub fn Registry::register(Self, Rule) -> Unit raise DoctorError
+pub fn Registry::set_enabled(Self, String, Bool) -> Unit raise DoctorError
+pub fn Registry::unregister(Self, String) -> Unit raise DoctorError
+
+pub(all) struct Rule {
+  id : String
+  name : String
+  category : String
+  severity : Severity
+  priority : Int32
+  dependencies : Array[String]
+  enabled : Bool
+  timeout_ms : Int32
+  execute : async (Context) -> Finding
 }
 
 pub(all) enum Severity {
