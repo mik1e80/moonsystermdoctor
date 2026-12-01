@@ -11,7 +11,10 @@ pub async fn Host::new(root : String) -> Host {
   if @fs.kind(root) != Directory {
     raise @doctor.DoctorError("diagnostic root must be a directory")
   }
-  let facts = @env.get_env_vars()
+  let facts = normalize_environment(
+    @env.get_env_vars(),
+    @async.platform is Windows,
+  )
   facts["doctor.os"] = match @async.platform {
     Linux => "linux"
     MacOS => "macos"
@@ -25,6 +28,20 @@ pub async fn Host::new(root : String) -> Host {
     _ => "unknown"
   }
   { root, snapshot: facts, }
+}
+
+///|
+fn normalize_environment(
+  source : Map[String, String],
+  windows : Bool,
+) -> Map[String, String] {
+  let facts = source.copy()
+  if windows {
+    for key, value in source {
+      facts[key.to_upper()] = value
+    }
+  }
+  facts
 }
 
 ///|
