@@ -4,6 +4,7 @@
 #include <moonbit.h>
 #include <stdint.h>
 #include <limits.h>
+#include <errno.h>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -14,6 +15,7 @@
 #include <sys/sysinfo.h>
 #elif defined(__APPLE__)
 #include <mach/mach.h>
+#include <sys/sysctl.h>
 #endif
 #endif
 
@@ -34,6 +36,34 @@ MOONBIT_FFI_EXPORT int32_t msd_architecture(void) {
 static int64_t bounded_product(uint64_t count, uint64_t size) {
   if (size && count > INT64_MAX / size) return -1;
   return (int64_t)(count * size);
+}
+
+MOONBIT_FFI_EXPORT int64_t msd_process_id(void) {
+#if defined(_WIN32)
+  return (int64_t)GetCurrentProcessId();
+#else
+  return (int64_t)getpid();
+#endif
+}
+
+MOONBIT_FFI_EXPORT int64_t msd_memory_total(void) {
+#if defined(_WIN32)
+  MEMORYSTATUSEX status;
+  status.dwLength = sizeof(status);
+  if (!GlobalMemoryStatusEx(&status) || status.ullTotalPhys > INT64_MAX) return -1;
+  return (int64_t)status.ullTotalPhys;
+#elif defined(__linux__)
+  struct sysinfo info;
+  if (sysinfo(&info)) return -1;
+  return bounded_product(info.totalram, info.mem_unit);
+#elif defined(__APPLE__)
+  uint64_t size;
+  size_t length = sizeof(size);
+  if (sysctlbyname("hw.memsize", &size, &length, NULL, 0) != 0) return -1;
+  return size <= INT64_MAX ? (int64_t)size : -1;
+#else
+  return -1;
+#endif
 }
 
 MOONBIT_FFI_EXPORT int64_t msd_cpu_count(void) {
@@ -78,11 +108,14 @@ MOONBIT_FFI_EXPORT int64_t msd_disk_available(moonbit_bytes_t path) {
   WCHAR wide_path[32768];
   if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)path, -1, wide_path, 32768)) return -1;
   ULARGE_INTEGER available;
-  if (!GetDiskFreeSpaceExW(wide_path, &available, NULL, NULL) || available.QuadPart > INT64_MAX) return -1;
+  if (!GetDiskFreeSpaceExW(wide_path, &available, NULL, NULL)) {
+    return GetLastError() == ERROR_ACCESS_DENIED ? -2 : -1;
+  }
+  if (available.QuadPart > INT64_MAX) return -1;
   return (int64_t)available.QuadPart;
 #else
   struct statvfs stats;
-  if (statvfs((const char *)path, &stats)) return -1;
+  if (statvfs((const char *)path, &stats)) return errno == EACCES || errno == EPERM ? -2 : -1;
   return bounded_product(stats.f_bavail, stats.f_frsize);
 #endif
 }

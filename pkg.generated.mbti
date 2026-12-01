@@ -144,12 +144,19 @@ pub fn MockPlatform::new(facts? : Map[String, String], observations? : Map[Strin
 pub async fn MockPlatform::read_text(Self, String, Int32) -> String
 pub impl Platform for MockPlatform
 
+pub(all) enum PathKind {
+  RegularFile
+  Directory
+}
+
 pub(all) enum Probe {
   File(String, Access)
+  TypedFile(String, Access, PathKind)
   Tool(String, String)
   Dns(String)
   Tcp(String, Int32)
   Resource(String, Int64)
+  DiskAt(String, Int64)
 }
 
 pub struct Registry {

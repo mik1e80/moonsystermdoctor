@@ -20,6 +20,7 @@ pub async fn Host::new(root : String) -> Host {
     MacOS => "macos"
     Windows => "windows"
   }
+  facts["doctor.backend"] = "native"
   facts["doctor.arch"] = match architecture() {
     1 => "x86_64"
     2 => "aarch64"
@@ -131,6 +132,7 @@ async fn Host::file_probe(
   self : Host,
   relative : String,
   access : @doctor.Access,
+  expected? : @doctor.PathKind,
 ) -> @doctor.Finding {
   if !@doctor.safe_relative(relative) {
     return @doctor.finding(
@@ -156,6 +158,21 @@ async fn Host::file_probe(
     None =>
       return @doctor.finding(Failed, "file_missing", "Required path is absent")
     Some(path) => path
+  }
+  if expected is Some(expected) {
+    let observed = @fs.kind(path, follow_symlink=false)
+    let matches = match (expected, observed) {
+      (RegularFile, Regular) | (Directory, Directory) => true
+      _ => false
+    }
+    if !matches {
+      return @doctor.finding(
+        Failed,
+        "path_kind",
+        "Path does not have the required type",
+        remediation="Check whether the configured path should be a directory or a regular file",
+      )
+    }
   }
   let allowed = match access {
     Exists => true
@@ -193,6 +210,8 @@ pub impl @doctor.Platform for Host with fn read_text(self, path, limit) {
 pub impl @doctor.Platform for Host with fn inspect(self, probe) {
   match probe {
     File(path, mode) => self.file_probe(path, mode)
+    TypedFile(path, mode, kind) => self.file_probe(path, mode, expected=kind)
+    DiskAt(path, minimum) => self.disk_probe(path, minimum)
     Tool(name, constraint) => self.tool_probe(name, constraint)
     Dns(host) => dns_probe(host)
     Tcp(host, port) => tcp_probe(host, port)

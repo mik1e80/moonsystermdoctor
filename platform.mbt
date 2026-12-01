@@ -7,12 +7,20 @@ pub(all) enum Access {
 }
 
 ///|
+pub(all) enum PathKind {
+  RegularFile
+  Directory
+}
+
+///|
 pub(all) enum Probe {
   File(String, Access)
+  TypedFile(String, Access, PathKind)
   Tool(String, String)
   Dns(String)
   Tcp(String, Int32)
   Resource(String, Int64)
+  DiskAt(String, Int64)
 }
 
 ///|
@@ -86,6 +94,10 @@ pub fn probe_key(probe : Probe) -> String {
       }
       "file:" + mode + path
     }
+    TypedFile(path, access, kind) =>
+      probe_key(File(path, access)) +
+      (if kind is Directory { ":directory" } else { ":file" })
+    DiskAt(path, minimum) => "disk:\{path}:\{minimum}"
     Tool(name, constraint) => "tool:\{name}:\{constraint}"
     Dns(host) => "dns:\{host}"
     Tcp(host, port) => "tcp:\{host}:\{port}"

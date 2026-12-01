@@ -219,11 +219,11 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
     "path" => ["directory"]
     "tool" => ["tool", "constraint"]
     "dependency" => ["package", "constraint", "snapshot", "source"]
-    "filesystem" => ["path", "access"]
+    "filesystem" => ["path", "access", "kind"]
     "configuration" => ["path", "fields"]
     "dns" => ["host"]
     "tcp" => ["host", "port"]
-    "resource" => ["metric", "minimum"]
+    "resource" => ["metric", "minimum", "path"]
     "platform" => []
     _ => raise DoctorError("unknown diagnostic rule type")
   }
@@ -265,7 +265,13 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
         "execute" => Execute
         _ => raise DoctorError("unknown file access mode")
       }
-      platform_check(id, "filesystem", platform, File(path, access))
+      let probe = match optional_text(map, "kind", "any") {
+        "any" => File(path, access)
+        "file" => TypedFile(path, access, RegularFile)
+        "directory" => TypedFile(path, access, Directory)
+        _ => raise DoctorError("unknown path kind")
+      }
+      platform_check(id, "filesystem", platform, probe)
     }
     "configuration" =>
       configuration_rule(
@@ -295,12 +301,20 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
           }
         _ => raise DoctorError("resource minimum must be an integer")
       }
-      platform_check(
-        id,
-        "resources",
-        platform,
-        Resource(text_field(map, "metric"), minimum),
-      )
+      let metric = text_field(map, "metric")
+      let probe = match map.get("path") {
+        None => Resource(metric, minimum)
+        Some(value) => {
+          let path = text(value)
+          if metric != "disk_available_bytes" || !safe_relative(path) {
+            raise DoctorError(
+              "resource path requires disk_available_bytes and a safe relative directory",
+            )
+          }
+          DiskAt(path, minimum)
+        }
+      }
+      platform_check(id, "resources", platform, probe)
     }
     _ => raise DoctorError("unknown rule type")
   }
