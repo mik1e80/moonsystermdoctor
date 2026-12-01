@@ -69,7 +69,17 @@ pub fn finding(
   evidence~ : Array[Evidence] = [],
   remediation~ : String = "",
 ) -> Finding {
-  { status, code, message, evidence, remediation, }
+  {
+    status,
+    code,
+    message,
+    evidence,
+    remediation: if remediation.is_empty() {
+      remediation_for(code)
+    } else {
+      remediation
+    },
+  }
 }
 
 ///|
