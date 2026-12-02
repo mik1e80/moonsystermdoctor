@@ -38,6 +38,14 @@ test "SemVer precedence and bounded conjunctive constraints" {
 }
 
 ///|
+test "comma-delimited constraints evaluate every bound" {
+  let req = @moonsystemdoctor.Requirement::parse(">=1.0.0,>=1.2.0,<2.0.0")
+  assert_false(req.accepts(@moonsystemdoctor.Version::parse("1.1.0")))
+  assert_true(req.accepts(@moonsystemdoctor.Version::parse("1.3.0")))
+  assert_false(req.accepts(@moonsystemdoctor.Version::parse("2.0.0")))
+}
+
+///|
 async test "dependency distinguishes missing mismatch conflict and malformed inventory" {
   let registry = @moonsystemdoctor.Registry::new()
   registry.register(

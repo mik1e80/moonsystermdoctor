@@ -80,7 +80,18 @@ fn int_field(
 ) -> Int32 raise DoctorError {
   match map.get(key) {
     None => fallback
-    Some(Number(n, ..)) =>
+    Some(value) => bounded_integer(value, min, max)
+  }
+}
+
+///|
+fn bounded_integer(
+  value : Json,
+  min : Int32,
+  max : Int32,
+) -> Int32 raise DoctorError {
+  match value {
+    Number(n, ..) =>
       if n >= min.to_double() &&
         n <= max.to_double() &&
         n.to_int().to_double() == n {
@@ -287,7 +298,10 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
         id,
         "network",
         platform,
-        Tcp(text_field(map, "host"), int_field(map, "port", 0, 1, 65535)),
+        Tcp(
+          text_field(map, "host"),
+          bounded_integer(required(map, "port"), 1, 65535),
+        ),
       )
     "resource" => {
       let minimum = match required(map, "minimum") {
