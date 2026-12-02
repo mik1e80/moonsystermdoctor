@@ -87,7 +87,7 @@ moon run examples/custom_rule
 
 - [架构](docs/architecture.md) · [功能边界](docs/scope.md) · [规则格式与扩展](docs/rule-format.md)
 - [安全模型](docs/security.md) · [兼容性](docs/compatibility.md) · [实施映射](docs/implementation.md)
-- [生态差异与参考](docs/ecosystem.md) · [一页项目申报说明](docs/proposal.md) · [发布准备](docs/releasing.md)
+- [生态差异与参考](docs/ecosystem.md) · [发布准备](docs/releasing.md)
 - [贡献指南](CONTRIBUTING.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [路线图](ROADMAP.md)
 
 Apache-2.0，见 [LICENSE](LICENSE)。
