@@ -41,3 +41,30 @@ test "declarative config denies commands malformed fields cycles and unsafe path
     )
   }
 }
+
+///|
+test "TCP configuration requires an integer port in range" {
+  let mock : &@moonsystemdoctor.Platform = @moonsystemdoctor.MockPlatform::new()
+  let prefix = "{\"schema_version\":1,\"rules\":[{\"id\":\"tcp\",\"type\":\"tcp\",\"host\":\"localhost\""
+  for
+    field in [
+      "", ",\"port\":0", ",\"port\":65536", ",\"port\":1.5", ",\"port\":\"80\"",
+    ] {
+    assert_true(
+      try {
+        @moonsystemdoctor.Configuration::parse(prefix + field + "}]}", mock)
+        |> ignore
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+  for port in [1, 65535] {
+    let config = @moonsystemdoctor.Configuration::parse(
+      prefix + ",\"port\":" + port.to_string() + "}]}",
+      mock,
+    )
+    assert_eq(config.selection(), ["tcp"])
+  }
+}

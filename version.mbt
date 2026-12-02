@@ -191,7 +191,7 @@ pub fn Requirement::parse(text : String) -> Requirement raise DoctorError {
   let mut upper = None
   let cores = []
   let terms = text
-    .replace(old=",", new=" ")
+    .replace_all(old=",", new=" ")
     .split(" ")
     .filter(s => !s.is_empty())
     .collect()
