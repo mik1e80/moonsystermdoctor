@@ -65,10 +65,10 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-在另一个 MoonBit 项目中安装 0.1.0：
+在另一个 MoonBit 项目中安装 0.1.1：
 
 ```sh
-moon add mik1e80/moonsystemdoctor@0.1.0
+moon add mik1e80/moonsystemdoctor@0.1.1
 ```
 
 在 `moon.pkg` 中导入 `mik1e80/moonsystemdoctor` 即可使用诊断 API。需要真实宿主探测时，另外导入 `mik1e80/moonsystemdoctor/native`，并使用 Native 后端。
