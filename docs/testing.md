@@ -14,3 +14,16 @@ moon run scripts/verify_cli.mbtx
 调度验证覆盖依赖环、错误隔离、超时、并发槽位复用和 4,096 条规则的依赖链。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。CLI 脚本验证退出码 0/1/2、JSON 和未完成运行判定，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
 
 JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照四个文件，具体执行范围由各后端支持的测试类型决定。平台结论和 CI 记录见 [兼容性](compatibility.md)。
+
+## 0.1.2-rc.1 本地验证
+
+| 验证 | 结果 |
+|---|---|
+| Windows Native 定向套件 | 31 项通过 |
+| JS 定向套件 | 11 项通过 |
+| Wasm GC 定向套件 | 8 项通过 |
+| Windows CLI | 10 个场景通过，含 `--require-complete` |
+| 候选包 | 源码打包和 Native 发布构建成功 |
+| 独立 MoonBit 项目 | 通过本地工作区引用候选版，验证了宿主文件读取和 JSON 报告生成 |
+
+本地验证使用编译器 `0.10.17+d971670cd`，未运行全量测试。候选版未发布到 Mooncakes，Linux 和 macOS 的结论以候选提交对应的 CI 为准。
