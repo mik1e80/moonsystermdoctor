@@ -60,7 +60,7 @@ moon build --target native --release cmd/doctor
 | 退出码 | 含义 |
 |---|---|
 | 0 | 无失败或执行异常；默认允许警告/跳过/不支持 |
-| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported |
+| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported；`--require-complete` 下也包括未完成运行 |
 | 2 | 参数/配置错误或规则执行 Error；高于诊断失败优先级 |
 
 ## 库和扩展规则
@@ -83,7 +83,7 @@ moon run examples/custom_rule
 
 ## 验证与文档
 
-按本次开发要求，仅执行指定关键测试和 CLI 验证，不运行全量测试。三平台 CI 也使用明确文件选择。具体命令和证据见 [测试说明](docs/testing.md)。
+默认 CI 运行三平台的关键测试和 CLI 验证。完整 Native 测试可从 Actions 单独启用。具体命令和证据见 [测试说明](docs/testing.md)。
 
 - [架构](docs/architecture.md) · [功能边界](docs/scope.md) · [规则格式与扩展](docs/rule-format.md)
 - [安全模型](docs/security.md) · [兼容性](docs/compatibility.md) · [实施映射](docs/implementation.md)
