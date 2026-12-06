@@ -54,6 +54,18 @@ static int read_rooted(const char *root, const char *relative,
   full[prefix] = L'\\';
   if (!wide_path(relative, full + prefix + 1, path_capacity - prefix - 1))
     goto done;
+  for (wchar_t *component = full + prefix + 1; *component; ++component) {
+    if (*component != L'\\') continue;
+    *component = L'\0';
+    HANDLE parent = open_path(full, FILE_READ_ATTRIBUTES);
+    *component = L'\\';
+    if (parent == INVALID_HANDLE_VALUE) goto done;
+    int safe = GetFileInformationByHandle(parent, &info) &&
+      (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+      !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    CloseHandle(parent);
+    if (!safe) goto done;
+  }
   file = open_path(full, GENERIC_READ);
   if (file == INVALID_HANDLE_VALUE || GetFileType(file) != FILE_TYPE_DISK ||
       !GetFileInformationByHandle(file, &info) ||
@@ -63,7 +75,9 @@ static int read_rooted(const char *root, const char *relative,
     FILE_NAME_NORMALIZED);
   if (length <= prefix || length >= path_capacity ||
       observed[prefix] != L'\\' ||
-      wmemcmp(root_name, observed, prefix) != 0) goto done;
+      wmemcmp(root_name, observed, prefix) != 0 ||
+      CompareStringOrdinal(full, -1, observed, -1, TRUE) != CSTR_EQUAL)
+    goto done;
 
   DWORD used;
   if (ReadFile(file, buffer, (DWORD)capacity, &used, NULL)) result = (int)used;
@@ -71,6 +85,31 @@ done:
   if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
   CloseHandle(directory);
   return result;
+}
+
+MOONBIT_FFI_EXPORT int32_t msd_windows_path_state(const char *path) {
+  wchar_t wide[path_capacity];
+  if (!wide_path(path, wide, path_capacity)) return -2;
+  DWORD attributes = GetFileAttributesW(wide);
+  if (attributes == INVALID_FILE_ATTRIBUTES) {
+    DWORD error = GetLastError();
+    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? -1 : -2;
+  }
+  if (attributes & FILE_ATTRIBUTE_REPARSE_POINT) return 2;
+  return attributes & FILE_ATTRIBUTE_DIRECTORY ? 1 : 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t msd_windows_path_access(const char *path, int32_t mode) {
+  wchar_t wide[path_capacity];
+  if (!wide_path(path, wide, path_capacity)) return 0;
+  DWORD desired = mode == 0 ? GENERIC_READ : mode == 1 ? FILE_WRITE_DATA : FILE_EXECUTE;
+  HANDLE handle = open_path(wide, desired);
+  if (handle == INVALID_HANDLE_VALUE) return 0;
+  BY_HANDLE_FILE_INFORMATION info;
+  int allowed = GetFileInformationByHandle(handle, &info) &&
+    !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+  CloseHandle(handle);
+  return allowed;
 }
 #else
 #include <errno.h>
@@ -147,6 +186,19 @@ static int read_rooted(const char *root, const char *relative,
   }
   close(file);
   return used;
+}
+#endif
+
+#ifndef _WIN32
+MOONBIT_FFI_EXPORT int32_t msd_windows_path_state(const char *path) {
+  (void)path;
+  return -2;
+}
+
+MOONBIT_FFI_EXPORT int32_t msd_windows_path_access(const char *path, int32_t mode) {
+  (void)path;
+  (void)mode;
+  return 0;
 }
 #endif
 
