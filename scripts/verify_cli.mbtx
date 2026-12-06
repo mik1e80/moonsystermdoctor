@@ -16,6 +16,7 @@ async fn main {
     ("configured", ["check", "--config", "examples/doctor.json", "--profile", "development", "--jobs", "4", "--format", "json"], 0),
     ("dependency-snapshot", ["check", "--config", "examples/moon-dependency.json", "--format", "json"], 0),
     ("network-disabled", ["check", "--config", "examples/doctor.json", "--profile", "network", "--strict", "--format", "json"], 1),
+    ("require-complete", ["check", "--config", "examples/doctor.json", "--profile", "network", "--require-complete", "--format", "json"], 1),
     ("failure-isolation", ["check", "--config", "examples/failure.json", "--format", "json"], 1),
     ("invalid-input", ["check", "--unknown"], 2),
     ("invalid-profile", ["check", "--profile", "absent"], 2),
@@ -33,6 +34,13 @@ async fn main {
     }
     if name == "failure-isolation" {
       if !output.contains("dependency_blocked") || !output.contains("platform_identity") { fail("CLI did not isolate a failed prerequisite") }
+    }
+    if name == "require-complete" {
+      guard @json.parse(output) is Object(fields) &&
+        fields.get("completed") is Some(False) &&
+        fields.get("termination_reason") is Some(String("checks_not_executed")) else {
+        fail("CLI did not identify the incomplete run")
+      }
     }
     evidence.push({"case": name, "exit_code": code, "expected": expected})
     println("CLI \{name}: passed (exit \{code})")
