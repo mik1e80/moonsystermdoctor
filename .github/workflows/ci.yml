@@ -1,5 +1,13 @@
 name: Focused diagnostic verification
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full_native:
+        description: Run the complete Native test suite in a separate job
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -23,9 +31,9 @@ jobs:
       - run: moon info --target native
       - run: git diff --exit-code -- '*.mbti'
       - name: Critical engine and input paths (selected tests only)
-        run: moon test --target native --deny-warn scheduler_test.mbt scheduler_concurrency_test.mbt config_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt report_test.mbt security_test.mbt remediation_test.mbt
+        run: moon test --target native --deny-warn scheduler_test.mbt scheduler_concurrency_test.mbt config_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt report_test.mbt security_test.mbt remediation_test.mbt version_test.mbt
       - name: Critical host paths (selected tests only)
-        run: moon test --target native --deny-warn native/filesystem_test.mbt native/writable_test.mbt native/toolchain_test.mbt native/network_test.mbt native/resources_test.mbt native/boundary_test.mbt native/environment_wbtest.mbt cli/options_test.mbt
+        run: moon test --target native --deny-warn native/filesystem_test.mbt native/writable_test.mbt native/toolchain_test.mbt native/toolchain_wbtest.mbt native/network_test.mbt native/resources_test.mbt native/boundary_test.mbt native/environment_wbtest.mbt cli/options_test.mbt
       - run: moon build --target native --deny-warn cmd/doctor
       - run: moon run scripts/verify_cli.mbtx
       - run: moon run examples/basic
@@ -44,5 +52,20 @@ jobs:
           version: '0.10.17+d971670cd'
           core-version: '0.10.17+d971670cd'
       - run: moon update
-      - run: moon test --target js version_test.mbt report_test.mbt
-      - run: moon test --target wasm-gc version_test.mbt report_test.mbt
+      - run: moon test --target js version_test.mbt report_test.mbt config_test.mbt dependency_snapshot_test.mbt
+      - run: moon test --target wasm-gc version_test.mbt report_test.mbt config_test.mbt dependency_snapshot_test.mbt
+  native-full:
+    if: github.event_name == 'workflow_dispatch' && inputs.full_native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: hustcer/setup-moonbit@618b32d610fecdbe9069cefcc01b7bcdb03ede29 # v1.26
+        with:
+          version: '0.10.17+d971670cd'
+          core-version: '0.10.17+d971670cd'
+      - run: moon update
+      - run: moon check --target native --deny-warn
+      - run: moon fmt --check
+      - run: moon test --target native --deny-warn
+      - run: moon build --target native --release --deny-warn cmd/doctor
