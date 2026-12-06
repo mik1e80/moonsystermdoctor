@@ -4,12 +4,15 @@ JSON 报告的版本为 `schema_version: 1`，字段定义见 [JSON Schema](repo
 
 | 字段 | 含义 |
 |---|---|
-| `completed` | 至少有一个结果，且没有检查被跳过或标记为不支持 |
-| `termination_reason` | `completed`、`cancelled`、`budget_exhausted`、`no_checks` 或 `checks_not_executed` |
+| `completed` | 至少有一项检查，且所有检查均得出了诊断结论 |
+| `termination_reason` | `completed`、`cancelled`、`budget_exhausted`、`rule_timeout`、`execution_error`、`no_checks` 或 `checks_not_executed` |
 | `summary.total` | 本轮计划产生的结果数量，包含跳过及不支持的检查 |
+| `summary.completed_checks` | 得出了诊断结论的检查数量，包括 Passed、Warning 和 Failed |
+| `summary.incomplete_checks` | 未得出诊断结论的检查数量，包括 Skipped、Unsupported 和 Error |
+| `summary.interrupted_checks` | 未完成检查的子集，包含因取消、预算耗尽或单条规则超时而中止或未启动的检查 |
 | `results[].code` | 供程序读取的诊断标识。自定义规则可以定义自己的标识 |
 
-完成状态描述执行覆盖范围。即使 `completed` 为 true，仍可能存在诊断失败或执行错误。CI 可用 `--require-complete` 要求执行完整，也可用 `--strict` 对警告应用失败退出码。
+完成状态描述诊断覆盖范围。检查得出 Failed 结论时，仍计为已完成。多种中止原因同时出现时，报告按取消、预算耗尽、单条超时、执行错误的顺序选择首要原因，各规则保留自己的状态和标识。CI 可用 `--require-complete` 要求执行完整，此时未完成且无执行错误的运行返回 1，执行错误仍返回 2。
 
 | 内置 code | 场景 |
 |---|---|

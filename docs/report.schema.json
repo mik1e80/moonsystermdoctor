@@ -7,7 +7,7 @@
     "schema_version": { "const": 1 },
     "completed": { "type": "boolean" },
     "termination_reason": {
-      "enum": ["completed", "cancelled", "budget_exhausted", "no_checks", "checks_not_executed"]
+      "enum": ["completed", "cancelled", "budget_exhausted", "rule_timeout", "execution_error", "no_checks", "checks_not_executed"]
     },
     "metadata": {
       "type": "object",
@@ -29,7 +29,10 @@
         "failed": { "$ref": "#/$defs/count" },
         "skipped": { "$ref": "#/$defs/count" },
         "unsupported": { "$ref": "#/$defs/count" },
-        "errors": { "$ref": "#/$defs/count" }
+        "errors": { "$ref": "#/$defs/count" },
+        "completed_checks": { "$ref": "#/$defs/count" },
+        "incomplete_checks": { "$ref": "#/$defs/count" },
+        "interrupted_checks": { "$ref": "#/$defs/count" }
       }
     },
     "results": {

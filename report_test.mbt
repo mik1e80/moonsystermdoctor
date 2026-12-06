@@ -82,3 +82,52 @@ test "report limits count UTF-8 bytes and indicate incomplete runs" {
   }
   assert_true(longer)
 }
+
+///|
+test "coverage reports incomplete diagnoses with consistent counts and precedence" {
+  fn result(
+    status : @moonsystemdoctor.Status,
+    code : String,
+  ) -> @moonsystemdoctor.DiagnosticResult {
+    {
+      rule_id: code,
+      category: "checks",
+      severity: Medium,
+      duration_ms: 0L,
+      finding: @moonsystemdoctor.finding(status, code, "diagnosis"),
+    }
+  }
+  let passed = result(Passed, "cancelled")
+  let failed = result(Failed, "failed")
+  let exception = result(Error, "execution_error")
+  let timeout = result(Error, "timeout")
+  let budget = result(Skipped, "budget_exhausted")
+  let cancelled = result(Skipped, "cancelled")
+  let unsupported = result(Unsupported, "unsupported")
+  assert_true(@moonsystemdoctor.run_completed([passed, failed]))
+  for
+    (results, reason, done, incomplete, interrupted) in [
+      ([], "no_checks", 0.0, 0.0, 0.0),
+      ([passed, failed], "completed", 2.0, 0.0, 0.0),
+      ([passed, failed, unsupported], "checks_not_executed", 2.0, 1.0, 0.0),
+      ([failed, exception], "execution_error", 1.0, 1.0, 0.0),
+      ([failed, exception, timeout], "rule_timeout", 1.0, 2.0, 1.0),
+      ([failed, timeout, budget], "budget_exhausted", 1.0, 2.0, 2.0),
+      ([failed, timeout, budget, cancelled], "cancelled", 1.0, 3.0, 3.0),
+    ] {
+    let report = @moonsystemdoctor.render_report(results, "json")
+    guard @json.parse(report) is Object(fields) &&
+      fields.get("termination_reason") is Some(String(actual_reason)) &&
+      fields.get("summary") is Some(Object(summary)) &&
+      summary.get("completed_checks") is Some(Number(actual_done, ..)) &&
+      summary.get("incomplete_checks") is Some(Number(actual_incomplete, ..)) &&
+      summary.get("interrupted_checks") is Some(Number(actual_interrupted, ..)) else {
+      fail("report did not expose coverage fields")
+    }
+    assert_eq(actual_reason, reason)
+    assert_eq(actual_done, done)
+    assert_eq(actual_incomplete, incomplete)
+    assert_eq(actual_interrupted, interrupted)
+    assert_eq(@moonsystemdoctor.run_completed(results), reason == "completed")
+  }
+}

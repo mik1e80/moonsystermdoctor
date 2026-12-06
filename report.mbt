@@ -147,18 +147,64 @@ fn markdown_cell(value : String) -> String {
 }
 
 ///|
-/// A complete run has at least one result and no skipped or unsupported checks.
-pub fn run_completed(results : Array[DiagnosticResult]) -> Bool {
-  !results.is_empty() &&
-  results
-  .iter()
-  .all(result => {
+priv struct RunCoverage {
+  completed_checks : Int32
+  incomplete_checks : Int32
+  interrupted_checks : Int32
+  reason : String
+}
+
+///|
+fn run_coverage(results : Array[DiagnosticResult]) -> RunCoverage {
+  let mut completed_checks = 0
+  let mut interrupted_checks = 0
+  let mut cancelled = false
+  let mut budget_exhausted = false
+  let mut timed_out = false
+  let mut execution_error = false
+  for result in results {
     let finding = result.finding
-    match finding.status {
-      Skipped | Unsupported => false
-      _ => finding.code != "budget_exhausted"
+    match (finding.status, finding.code) {
+      (Passed | Warning | Failed, _) => completed_checks += 1
+      (Skipped, "cancelled") => {
+        cancelled = true
+        interrupted_checks += 1
+      }
+      (Skipped, "budget_exhausted") => {
+        budget_exhausted = true
+        interrupted_checks += 1
+      }
+      (Error, "timeout") => {
+        timed_out = true
+        interrupted_checks += 1
+      }
+      (Error, _) => execution_error = true
+      (Skipped | Unsupported, _) => ()
     }
-  })
+  }
+  let incomplete_checks = results.length() - completed_checks
+  let reason = if cancelled {
+    "cancelled"
+  } else if budget_exhausted {
+    "budget_exhausted"
+  } else if timed_out {
+    "rule_timeout"
+  } else if execution_error {
+    "execution_error"
+  } else if results.is_empty() {
+    "no_checks"
+  } else if incomplete_checks > 0 {
+    "checks_not_executed"
+  } else {
+    "completed"
+  }
+  { completed_checks, incomplete_checks, interrupted_checks, reason, }
+}
+
+///|
+/// A complete run has at least one check, and every check yielded a diagnosis.
+pub fn run_completed(results : Array[DiagnosticResult]) -> Bool {
+  run_coverage(results).reason == "completed"
 }
 
 ///|
@@ -178,19 +224,9 @@ pub fn render_report(
     raise DoctorError("invalid report limits")
   }
   let summary = summarize(results)
-  let completed = run_completed(results)
-  let reason = if results.iter().any(r => r.finding.code == "cancelled") {
-    "cancelled"
-  } else if results.iter().any(r => r.finding.code == "budget_exhausted") {
-    "budget_exhausted"
-  } else if completed {
-    "completed"
-  } else if results.is_empty() {
-    "no_checks"
-  } else {
-    "checks_not_executed"
-  }
-  let header = "total=\{results.length()} passed=\{summary.passed} warning=\{summary.warning} failed=\{summary.failed} skipped=\{summary.skipped} unsupported=\{summary.unsupported} errors=\{summary.errors} completed=\{completed} termination_reason=\{reason}"
+  let coverage = run_coverage(results)
+  let completed = coverage.reason == "completed"
+  let header = "total=\{results.length()} passed=\{summary.passed} warning=\{summary.warning} failed=\{summary.failed} skipped=\{summary.skipped} unsupported=\{summary.unsupported} errors=\{summary.errors} completed=\{completed} termination_reason=\{coverage.reason} completed_checks=\{coverage.completed_checks} incomplete_checks=\{coverage.incomplete_checks} interrupted_checks=\{coverage.interrupted_checks}"
   let version = scrub(metadata.tool_version, secrets, 128)
   let os = scrub(metadata.os, secrets, 128)
   let backend = scrub(metadata.backend, secrets, 128)
@@ -201,7 +237,7 @@ pub fn render_report(
       let prefix = Json::object({
         "schema_version": Json::number(1.0),
         "completed": Json::boolean(completed),
-        "termination_reason": Json::string(reason),
+        "termination_reason": Json::string(coverage.reason),
         "metadata": Json::object({
           "started_at_unix_ms": Json::number(
             metadata.started_at_unix_ms.to_double(),
@@ -218,6 +254,15 @@ pub fn render_report(
           "skipped": Json::number(summary.skipped.to_double()),
           "unsupported": Json::number(summary.unsupported.to_double()),
           "errors": Json::number(summary.errors.to_double()),
+          "completed_checks": Json::number(
+            coverage.completed_checks.to_double(),
+          ),
+          "incomplete_checks": Json::number(
+            coverage.incomplete_checks.to_double(),
+          ),
+          "interrupted_checks": Json::number(
+            coverage.interrupted_checks.to_double(),
+          ),
         }),
       }).stringify(indent=2)
       output.append(prefix[:prefix.length() - 2].to_owned())
