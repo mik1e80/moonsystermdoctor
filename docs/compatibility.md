@@ -11,4 +11,4 @@ CI 固定编译器 `0.10.17+d971670cd`，覆盖 Windows Server 2022、Ubuntu 24.
 | Wasm GC | 候选版定向验证覆盖选定文件的同步测试，包括 SemVer 和报告 |
 | Mock | 注入环境与诊断观察，可复现配置、依赖和跳过场景 |
 
-Windows 关键验证覆盖 Windows 盘符路径分类、保留设备名称及有界读取。Windows junction、ACL 和长路径还需补充平台验证。JS 与 Wasm GC 的验证范围以 [CI](../.github/workflows/ci.yml) 为准，Native CLI 和宿主操作依赖本机接口。路径权限与资源读数以运行机器的实时状态为准。
+Windows 定向套件验证盘符及保留设备名称分类、有界读取、同一根目录内的 junction 拒绝、NTFS 读取 ACL 拒绝、混合大小写以及超过 260 字符的 Unicode 路径。验证在本地 NTFS 卷上执行。Native 三平台另验证工具退出、超时和输出超限后的普通派生进程清理。JS 与 Wasm GC 的验证范围以 [CI](../.github/workflows/ci.yml) 为准，Native CLI 和宿主操作依赖本机接口。

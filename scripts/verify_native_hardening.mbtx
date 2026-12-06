@@ -1,0 +1,158 @@
+----
+import {
+  "moonbitlang/async@0.22.5",
+  "moonbitlang/async@0.22.5/fs",
+  "moonbitlang/async@0.22.5/process",
+  "moonbitlang/core/json",
+}
+----
+
+async fn run_doctor(executable : String, args : Array[String], expected : Int,
+    environment~ : Map[String, String] = {}) -> String {
+  let (code, output, errors) = @async.with_timeout(12000, () => {
+    @process.collect_output(executable, args, extra_env=environment, no_console_window=true)
+  })
+  guard code == expected else {
+    fail("expected exit \{expected}, got \{code}: \{output.text()} \{errors.text()}")
+  }
+  output.text()
+}
+
+fn report_code(output : String) -> String raise {
+  guard @json.parse(output) is Object(report) &&
+    report.get("results") is Some(Array([Object(result)])) &&
+    result.get("code") is Some(String(code)) else {
+    fail("expected one diagnostic result")
+  }
+  code
+}
+
+async fn process_checks(executable : String) -> Unit {
+  let root = @fs.tmpdir(prefix="msd-process-")
+  defer @fs.rmdir(root, recursive=true)
+  let bin = @fs.realpath(root).replace_all(old="\\", new="/")
+  let bin = if @async.platform is Windows && bin.has_prefix("//?/") {
+    bin[4:].to_owned()
+  } else {
+    bin
+  }
+  let tool = bin + (if @async.platform is Windows { "/git.exe" } else { "/git" })
+  let fixture = @fs.read_file("_build/native/debug/build/internal/probe_fixture/probe_fixture.exe")
+  @fs.write_file(tool, fixture)
+  if !(@async.platform is Windows) {
+    @fs.chmod(tool, 0o700)
+  }
+  let config =
+    #|{"schema_version":1,"rules":[{"id":"git","type":"tool","tool":"git","timeout_ms":2300}]}
+  let folders = [("normal", 0, "tool_ready"), ("timeout", 2, "timeout"),
+    ("overflow", 2, "tool_execution")]
+  for (name, exit_code, expected) in folders {
+    let directory = root + "/" + name
+    @fs.mkdir(directory)
+    @fs.write_file(directory + "/doctor.json", config)
+    if name == "timeout" {
+      @fs.write_file(directory + "/wait-for-timeout", "yes")
+    }
+    if name == "overflow" {
+      @fs.write_file(directory + "/overflow-output", "yes")
+    }
+    let output = run_doctor(executable,
+      ["check", "--root", directory, "--config", "doctor.json", "--format", "json"],
+      exit_code, environment={ "PATH": bin })
+    if report_code(output) != expected || !@fs.exists(directory + "/child-started") {
+      fail("unexpected result or child never started in \{name}: \{output}")
+    }
+  }
+  @async.sleep(4000)
+  for (name, _, _) in folders {
+    if @fs.exists(root + "/" + name + "/child-survived") {
+      fail("probe descendant continued after \{name}")
+    }
+  }
+  println("Contained tool processes: normal exit, timeout and output limit passed")
+}
+
+async fn write_file_rule(config : String, path : String) -> Unit {
+  let rule : Json = { "id": "file", "type": "filesystem", "path": path,
+    "kind": "file", "access": "read" }
+  let document : Json = { "schema_version": 1, "rules": Json::array([rule]) }
+  @fs.write_file(config, document.stringify())
+}
+
+async fn win_command(command : String, args : Array[String],
+    environment~ : Map[String, String] = {}) -> Unit {
+  let (code, stdout, stderr) = @async.with_timeout(15000, () => {
+    @process.collect_output(command, args, extra_env=environment, no_console_window=true)
+  })
+  if code != 0 {
+    fail("fixture command \{command} exited \{code}: \{stdout.text()} \{stderr.text()}")
+  }
+}
+
+async fn windows_checks(executable : String) -> Unit {
+  let root = @fs.tmpdir(prefix="msd-windows-")
+  defer @fs.rmdir(root, recursive=true)
+  @fs.mkdir(root + "/regular")
+  @fs.write_file(root + "/regular/sample.txt", "safe fixture")
+  let junction = root + "/junction"
+  win_command("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "New-Item -ErrorAction Stop -ItemType Junction -Path $env:MSD_FIXTURE_JUNCTION -Target $env:MSD_FIXTURE_TARGET | Out-Null"],
+    environment={ "MSD_FIXTURE_JUNCTION": junction, "MSD_FIXTURE_TARGET": root + "/regular" })
+  defer @fs.rmdir(junction)
+  write_file_rule(root + "/junction.json", "junction/sample.txt")
+  let junction_report = run_doctor(executable,
+    ["check", "--root", root, "--config", "junction.json", "--format", "json"], 2)
+  if report_code(junction_report) != "path_access" {
+    fail("an in-root NTFS junction was not rejected")
+  }
+
+  let denied = root + "/denied.json"
+  @fs.write_file(denied, "{\"schema_version\":1,\"rules\":[{\"id\":\"platform\",\"type\":\"platform\"}]}")
+  win_command("icacls.exe", [denied, "/deny", "*S-1-1-0:(RD)"])
+  defer win_command("icacls.exe", [denied, "/remove:d", "*S-1-1-0"])
+  write_file_rule(root + "/acl.json", "denied.json")
+  let acl_report = run_doctor(executable,
+    ["check", "--root", root, "--config", "acl.json", "--format", "json"], 1)
+  if report_code(acl_report) != "file_permission" {
+    fail("the read ACL denial was not reported")
+  }
+  run_doctor(executable, ["check", "--root", root, "--config", "denied.json"], 2) |> ignore
+
+  let mut absolute = @fs.realpath(root).replace_all(old="/", new="\\")
+  if !absolute.has_prefix("\\\\?\\") {
+    absolute = "\\\\?\\" + absolute
+  }
+  let directories = []
+  defer (for directory in directories.rev_iter() { @fs.rmdir(directory) })
+  let mut relative = ""
+  for index in 0..<5 {
+    let component = "segment-\{index}-abcdefghijklmnopqrstuvwxyz-0123456789"
+    absolute = absolute + "\\" + component
+    relative = relative + component + "/"
+    @fs.mkdir(absolute)
+    directories.push(absolute)
+  }
+  if absolute.length() <= 260 {
+    fail("Windows long-path fixture is too short")
+  }
+  let sample = absolute + "\\诊断.txt"
+  let config = absolute + "\\doctor.json"
+  @fs.write_file(sample, "safe Unicode fixture")
+  defer @fs.remove(sample)
+  write_file_rule(config, relative.to_upper() + "诊断.TXT")
+  defer @fs.remove(config)
+  let long_report = run_doctor(executable,
+    ["check", "--root", root, "--config", relative + "doctor.json", "--format", "json"], 0)
+  if report_code(long_report) != "file_accessible" {
+    fail("the Windows long-path rule did not complete")
+  }
+  println("Windows paths: junction, ACL and long Unicode path passed")
+}
+
+async fn main {
+  let executable = @fs.realpath("_build/native/debug/build/cmd/doctor/doctor.exe")
+  process_checks(executable)
+  if @async.platform is Windows {
+    windows_checks(executable)
+  }
+}

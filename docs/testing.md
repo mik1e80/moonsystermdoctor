@@ -27,3 +27,5 @@ JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照四个文�
 | 独立 MoonBit 项目 | 通过本地工作区引用候选版，验证了宿主文件读取和 JSON 报告生成 |
 
 本地验证使用编译器 `0.10.17+d971670cd`，未运行全量测试。候选版未发布到 Mooncakes，Linux 和 macOS 的结论以候选提交对应的 CI 为准。
+
+Native 加固定向验证使用 `moon build --target native cmd/doctor` 和 `moon build --target native internal/probe_fixture` 构建两个程序，再运行 `moon run scripts/verify_native_hardening.mbtx`。脚本在临时目录验证探测工具退出、超时和输出超限时派生进程终止，并在 Windows 验证 junction、ACL 和长路径。
