@@ -16,4 +16,10 @@ async test "network probes are opt-in and TCP reaches a loopback listener" {
   })
   assert_eq(result.code, "tcp_connected")
   assert_eq(host.inspect(Tcp("localhost", 0)).code, "network_target")
+  for
+    target in [
+      "999.0.0.1", "bad..name", "-host.example", "0:bad:::", "example.com:80",
+    ] {
+    assert_eq(host.inspect(Tcp(target, 80)).code, "network_target")
+  }
 }

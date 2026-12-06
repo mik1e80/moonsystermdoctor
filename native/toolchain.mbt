@@ -1,17 +1,41 @@
 ///|
+fn absolute_tool_directory(directory : String, windows : Bool) -> Bool {
+  if !windows {
+    return directory.has_prefix("/")
+  }
+  match directory.to_array() {
+    [drive, ':', '/' | '\\', ..] =>
+      drive.is_ascii_alphabetic() && !directory[2:].contains(":")
+    _ => false
+  }
+}
+
+///|
 async fn Host::find_tool(self : Host, name : String) -> String? {
   let windows = @async.platform is Windows
   let separator = if windows { ";" } else { ":" }
-  for directory in self.snapshot.get("PATH").unwrap_or("").split(separator) {
-    let directory = directory.trim(chars="\"").to_owned()
-    // Never implicitly execute from the project or relative PATH entries.
-    if directory.is_empty() ||
-      !(directory.has_prefix("/") || (windows && directory.contains(":"))) {
+  let directories = if self.trusted_tool_dirs.is_empty() {
+    self.snapshot
+    .get("PATH")
+    .unwrap_or("")
+    .split(separator)
+    .map(part => part.trim(chars="\"").to_owned())
+  } else {
+    self.trusted_tool_dirs.iter()
+  }
+  for directory in directories {
+    // Ignore relative PATH entries. Explicit trusted directories replace PATH.
+    if self.trusted_tool_dirs.is_empty() &&
+      !absolute_tool_directory(directory, windows) {
       continue
     }
     let candidate = directory + "/" + name + (if windows { ".exe" } else { "" })
     if @fs.exists(candidate) && @fs.can_execute(candidate) {
-      return Some(@fs.realpath(candidate))
+      let canonical = @fs.realpath(candidate)
+      if self.trusted_tool_dirs.is_empty() ||
+        self.trusted_tool_dirs.iter().any(root => within_root(root, canonical)) {
+        return Some(canonical)
+      }
     }
   }
   None
@@ -61,25 +85,58 @@ async fn version_output(
 
 ///|
 fn observed_version(name : String, output : String) -> @doctor.Version? {
-  for
-    token in output
-    .replace_all(old="\n", new=" ")
-    .replace_all(old="\r", new=" ")
-    .split(" ") {
-    let candidate = token.trim(chars="(),v").to_owned()
-    let candidate = if name == "git" {
-      let fields = candidate.split(".").collect()
-      if fields.length() >= 3 {
-        "\{fields[0]}.\{fields[1]}.\{fields[2]}"
+  for raw in output.split("\n") {
+    let line = raw.trim()
+    let version = match name {
+      "moon" => line.strip_prefix("moon ")
+      "moonc" =>
+        if line.has_prefix("v") {
+          Some(line)
+        } else {
+          line.strip_prefix("moonc ")
+        }
+      "git" => line.strip_prefix("git version ")
+      "clang" | "cc" | "gcc" => {
+        let clang = if name != "gcc" {
+          [
+            "clang version ", "Apple clang version ", "Ubuntu clang version ", "Debian clang version ",
+          ]
+          .iter()
+          .filter_map(prefix => line.strip_prefix(prefix))
+          .next()
+        } else {
+          None
+        }
+        match clang {
+          Some(_) => clang
+          None if name != "clang" =>
+            match line.split_once(" ") {
+              Some((exe, tail)) if exe == "gcc" || exe == "cc" =>
+                if tail.has_prefix("(") {
+                  tail.split_once(") ").map(pair => pair.1)
+                } else {
+                  Some(tail)
+                }
+              _ => None
+            }
+          None => None
+        }
+      }
+      _ => None
+    }
+    if version is Some(version) &&
+      version.trim().split(" ").next() is Some(token) {
+      let candidate = token.strip_prefix("v").unwrap_or(token).to_owned()
+      let candidate = if name == "git" {
+        // Git for Windows appends ".windows.N" to the release.
+        candidate
+        .split_once(".windows.")
+        .map(pair => pair.0.to_owned())
+        .unwrap_or(candidate)
       } else {
         candidate
       }
-    } else {
-      candidate
-    }
-    let parsed = Some(@doctor.Version::parse(candidate)) catch { _ => None }
-    if parsed is Some(version) {
-      return Some(version)
+      return Some(@doctor.Version::parse(candidate)) catch { _ => None }
     }
   }
   None

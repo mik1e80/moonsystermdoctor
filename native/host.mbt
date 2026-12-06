@@ -3,10 +3,20 @@
 pub struct Host {
   root : String
   snapshot : Map[String, String]
+  priv trusted_tool_dirs : Array[String]
 }
 
 ///|
 pub async fn Host::new(root : String) -> Host {
+  Host::with_trusted_tools(root, [])
+}
+
+///|
+/// When nonempty, these absolute directories replace PATH for version probes.
+pub async fn Host::with_trusted_tools(
+  root : String,
+  trusted_tool_dirs : Array[String],
+) -> Host {
   let root = @fs.realpath(root)
   if @fs.kind(root) != Directory {
     raise @doctor.DoctorError("diagnostic root must be a directory")
@@ -29,7 +39,18 @@ pub async fn Host::new(root : String) -> Host {
     4 => "arm"
     _ => "unknown"
   }
-  { root, snapshot: facts, }
+  let trusted = []
+  for directory in trusted_tool_dirs {
+    if !absolute_tool_directory(directory, @async.platform is Windows) {
+      raise @doctor.DoctorError("trusted tool directory must be absolute")
+    }
+    let canonical = @fs.realpath(directory)
+    if @fs.kind(canonical) != Directory {
+      raise @doctor.DoctorError("trusted tool path must be a directory")
+    }
+    trusted.push(canonical)
+  }
+  { root, snapshot: facts, trusted_tool_dirs: trusted, }
 }
 
 ///|
@@ -105,28 +126,39 @@ pub async fn Host::read(
   if limit < 1 || limit > 1048576 {
     raise @doctor.DoctorError("invalid file size limit")
   }
-  let path = self
-    .resolve(relative)
-    .unwrap_or_else(() => raise @doctor.DoctorError("file is missing"))
-  if @fs.kind(path) != Regular {
-    raise @doctor.DoctorError("only regular files may be read")
+  if !@doctor.safe_relative(relative) {
+    raise @doctor.DoctorError("unsafe relative path")
   }
-  let file = @fs.open(path, mode=ReadOnly)
-  defer file.close()
+  // Retain the adapter's early policy checks. The native open enforces the
+  // read boundary independently of these checks and reads the opened object.
+  self
+  .resolve(relative)
+  .unwrap_or_else(() => raise @doctor.DoctorError("file is missing"))
+  |> ignore
   let buffer : FixedArray[Byte] = FixedArray::make(limit + 1, b'\x00')
-  let mut used = 0
-  while used < buffer.length() {
-    let count = file.read(buffer, offset=used, max_len=buffer.length() - used)
-    if count == 0 {
-      break
-    }
-    used += count
+  let used = read_rooted_file(
+    @utf8.encode(self.root),
+    @utf8.encode(relative.replace_all(old="\\", new="/")),
+    buffer,
+    buffer.length(),
+  )
+  if used < 0 {
+    raise @doctor.DoctorError("file could not be safely opened or read")
   }
   if used > limit {
     raise @doctor.DoctorError("file exceeds size limit")
   }
   @utf8.decode(Bytes::makei(used, i => buffer[i]))
 }
+
+///|
+#borrow(root, relative, buffer)
+extern "c" fn read_rooted_file(
+  root : Bytes,
+  relative : Bytes,
+  buffer : FixedArray[Byte],
+  capacity : Int32,
+) -> Int32 = "msd_read_rooted_file"
 
 ///|
 async fn Host::file_probe(
