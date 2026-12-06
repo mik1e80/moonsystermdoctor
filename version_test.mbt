@@ -64,3 +64,19 @@ async test "dependency distinguishes missing mismatch conflict and malformed inv
   )
   assert_eq(mismatch[0].finding.code, "dependency_mismatch")
 }
+
+///|
+test "requirements detect gaps between releases and prereleases" {
+  for
+    requirement in [
+      ">1.0.0 <1.0.1", "<0.0.0", ">1.0.0-alpha <1.0.0-alpha.0", ">2147483647.2147483647.2147483647",
+    ] {
+    assert_true(@moonsystemdoctor.Requirement::parse(requirement).conflicts())
+  }
+  for
+    requirement in [
+      ">1.0.0 <1.0.2", ">1.0.0 <1.0.1-alpha", ">1.0.0-alpha <=1.0.0-alpha.0", ">1.0.2147483647 <=1.1.0",
+    ] {
+    assert_false(@moonsystemdoctor.Requirement::parse(requirement).conflicts())
+  }
+}

@@ -260,13 +260,42 @@ pub fn Requirement::parse(text : String) -> Requirement raise DoctorError {
 
 ///|
 pub fn Requirement::conflicts(self : Requirement) -> Bool {
-  match (self.lower, self.upper) {
-    (Some(lo), Some(hi)) => {
-      let c = lo.0.compare(hi.0)
-      c > 0 || (c == 0 && !(lo.1 && hi.1))
-    }
-    _ => false
+  let first = match self.lower {
+    None => Some({ major: 0, minor: 0, patch: 0, prerelease: [], })
+    Some((v, inclusive)) =>
+      if inclusive || !v.prerelease.is_empty() {
+        Some({ ..v, prerelease: [], })
+      } else if v.patch < 2147483647 {
+        Some({ ..v, patch: v.patch + 1, })
+      } else if v.minor < 2147483647 {
+        Some({ ..v, minor: v.minor + 1, patch: 0, })
+      } else if v.major < 2147483647 {
+        Some({ major: v.major + 1, minor: 0, patch: 0, prerelease: [], })
+      } else {
+        None
+      }
   }
+  if first is Some(version) && self.accepts(version) {
+    return false
+  }
+  for core in self.prerelease_cores {
+    // A prerelease core starts at "-0". Appending ".0" gives the first
+    // identifier sequence strictly above an exclusive prerelease bound.
+    let prerelease = match self.lower {
+      Some((v, inclusive)) if (v.major, v.minor, v.patch) == core &&
+        !v.prerelease.is_empty() =>
+        if inclusive {
+          v.prerelease
+        } else {
+          v.prerelease + ["0"]
+        }
+      _ => ["0"]
+    }
+    if self.accepts({ major: core.0, minor: core.1, patch: core.2, prerelease, }) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
