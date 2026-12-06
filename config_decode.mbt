@@ -229,12 +229,15 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
     "environment" => ["key", "expected"]
     "path" => ["directory"]
     "tool" => ["tool", "constraint"]
-    "dependency" => ["package", "constraint", "snapshot", "source"]
+    "dependency" =>
+      [
+        "package", "constraint", "snapshot", "source", "manifest", "manifest_sha256",
+      ]
     "filesystem" => ["path", "access", "kind"]
     "configuration" => ["path", "fields"]
     "dns" => ["host"]
     "tcp" => ["host", "port"]
-    "resource" => ["metric", "minimum", "path"]
+    "resource" => ["metric", "minimum", "path", "on_below_minimum"]
     "platform" => []
     _ => raise DoctorError("unknown diagnostic rule type")
   }
@@ -328,7 +331,23 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
           DiskAt(path, minimum)
         }
       }
-      platform_check(id, "resources", platform, probe)
+      let check = platform_check(id, "resources", platform, probe)
+      match optional_text(map, "on_below_minimum", "warning") {
+        "warning" => check
+        "failed" =>
+          {
+            ..check,
+            execute: ctx => {
+              let result = (check.execute)(ctx)
+              if result.status is Warning && result.code == "resource_threshold" {
+                { ..result, status: Failed, }
+              } else {
+                result
+              }
+            },
+          }
+        _ => raise DoctorError("on_below_minimum must be warning or failed")
+      }
     }
     _ => raise DoctorError("unknown rule type")
   }

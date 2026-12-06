@@ -132,12 +132,14 @@ pub fn default_configuration(
     ),
   )
   registry.register(
-    platform_check(
-      "filesystem.module",
-      "filesystem",
-      platform,
-      File("moon.mod", Read),
-    ),
+    rule("filesystem.module", "filesystem", _ => {
+      let current = platform.inspect(TypedFile("moon.mod", Read, RegularFile))
+      if current.code == "file_missing" {
+        platform.inspect(TypedFile("moon.mod.json", Read, RegularFile))
+      } else {
+        current
+      }
+    }),
   )
   for
     pair in [

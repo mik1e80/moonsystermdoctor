@@ -42,6 +42,26 @@ async test "scheduler isolates failures skips dependents and times out yielding 
 }
 
 ///|
+test "scheduler plans a full-size registry of dependent rules" {
+  let registry = @moonsystemdoctor.Registry::new(max_rules=4096)
+  for i in 0..<4096 {
+    let dependencies = if i == 0 { [] } else { ["rule-\{i - 1}"] }
+    registry.register(
+      @moonsystemdoctor.rule(
+        "rule-\{i}",
+        "test",
+        _ => @moonsystemdoctor.finding(Passed, "ok", "ok"),
+        dependencies~,
+      ),
+    )
+  }
+  let plan = registry.plan(selected=["rule-4095"])
+  assert_eq(plan.length(), 4096)
+  assert_eq(plan[0].id, "rule-0")
+  assert_eq(plan[4095].id, "rule-4095")
+}
+
+///|
 test "scheduler rejects cycles and unknown prerequisites before execution" {
   let registry = @moonsystemdoctor.Registry::new()
   registry.register(
