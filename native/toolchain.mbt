@@ -42,48 +42,6 @@ async fn Host::find_tool(self : Host, name : String) -> String? {
 }
 
 ///|
-/// Fixed argument vectors only. Both output streams share a bounded pipe.
-async fn version_output(
-  executable : String,
-  args : Array[String],
-  cwd : String,
-) -> (Int32, String) {
-  @async.with_task_group() <| group => {
-    let (reader, writer) = @process.read_from_process()
-    defer reader.close()
-    let child = group.spawn(() => {
-      @process.run(
-        executable,
-        args,
-        stdout=writer,
-        stderr=writer,
-        cwd~,
-        no_console_window=true,
-        cancel_handler=@process.hard_cancel(),
-      )
-    })
-    let buffer : FixedArray[Byte] = FixedArray::make(16385, b'\x00')
-    let mut used = 0
-    while used < buffer.length() {
-      let count = reader.read(
-        buffer,
-        offset=used,
-        max_len=buffer.length() - used,
-      )
-      if count == 0 {
-        break
-      }
-      used += count
-    }
-    if used > 16384 {
-      raise @doctor.DoctorError("tool output exceeded limit")
-    }
-    let text = @utf8.decode(Bytes::makei(used, i => buffer[i]))
-    (child.wait(), text)
-  }
-}
-
-///|
 fn observed_version(name : String, output : String) -> @doctor.Version? {
   for raw in output.split("\n") {
     let line = raw.trim()
@@ -173,12 +131,12 @@ async fn Host::tool_probe(
       )
     Some(path) => path
   }
-  let args = match name {
-    "moon" => ["version"]
-    "moonc" => ["-v"]
-    _ => ["--version"]
+  let option = match name {
+    "moon" => "version"
+    "moonc" => "-v"
+    _ => "--version"
   }
-  let output = version_output(executable, args, self.root) catch {
+  let output = version_output(executable, option, self.root) catch {
     err => {
       if @async.is_being_cancelled() {
         raise err
