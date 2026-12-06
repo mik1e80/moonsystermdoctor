@@ -37,7 +37,7 @@ pub fn help() -> String {
     #|  --format FORMAT       text, json or markdown
     #|  --allow-network       allow only the configured DNS/TCP targets
     #|  --strict              exit 1 for warnings, skips or unsupported checks
-    #|  --require-complete    exit 1 if any selected check did not run
+    #|  --require-complete    exit 1 if a check produced no diagnosis and no error
     #|  --jobs N              concurrent checks, 1..32 (default: 1)
     #|  --budget-ms N         total run budget, 1..3600000 ms (default: 120000)
     #|Exit codes: 0 healthy; 1 diagnostic issues; 2 invalid input or execution error.

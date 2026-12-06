@@ -45,22 +45,38 @@ async fn process_checks(executable : String) -> Unit {
   let config =
     #|{"schema_version":1,"rules":[{"id":"git","type":"tool","tool":"git","timeout_ms":2300}]}
   let folders = [("normal", 0, "tool_ready"), ("timeout", 2, "timeout"),
-    ("overflow", 2, "tool_execution")]
+    ("overflow", 2, "tool_execution"), ("budget", 1, "budget_exhausted")]
   for (name, exit_code, expected) in folders {
     let directory = root + "/" + name
     @fs.mkdir(directory)
-    @fs.write_file(directory + "/doctor.json", config)
-    if name == "timeout" {
+    let rule_config = if name == "budget" { config.replace_all(old="2300", new="8000") } else { config }
+    @fs.write_file(directory + "/doctor.json", rule_config)
+    if name == "timeout" || name == "budget" {
       @fs.write_file(directory + "/wait-for-timeout", "yes")
     }
     if name == "overflow" {
       @fs.write_file(directory + "/overflow-output", "yes")
     }
-    let output = run_doctor(executable,
-      ["check", "--root", directory, "--config", "doctor.json", "--format", "json"],
-      exit_code, environment={ "PATH": bin })
+    let args = ["check", "--root", directory, "--config", "doctor.json", "--format", "json"]
+    if name == "budget" {
+      args.push("--require-complete")
+      args.push("--budget-ms")
+      args.push("2300")
+    }
+    let output = run_doctor(executable, args, exit_code, environment={ "PATH": bin })
     if report_code(output) != expected || !@fs.exists(directory + "/child-started") {
       fail("unexpected result or child never started in \{name}: \{output}")
+    }
+    if name == "timeout" || name == "budget" {
+      let reason = if name == "timeout" { "rule_timeout" } else { "budget_exhausted" }
+      guard @json.parse(output) is Object(fields) &&
+        fields.get("completed") is Some(False) &&
+        fields.get("termination_reason") is Some(String(actual_reason)) &&
+        actual_reason == reason &&
+        fields.get("summary") is Some(Object(summary)) &&
+        summary.get("interrupted_checks") is Some(Number(1.0, ..)) else {
+        fail("timed-out tool probe was reported as a completed diagnosis")
+      }
     }
   }
   @async.sleep(4000)
@@ -69,7 +85,7 @@ async fn process_checks(executable : String) -> Unit {
       fail("probe descendant continued after \{name}")
     }
   }
-  println("Contained tool processes: normal exit, timeout and output limit passed")
+  println("Contained tool processes: normal exit, rule timeout, run budget and output limit passed")
 }
 
 async fn write_file_rule(config : String, path : String) -> Unit {

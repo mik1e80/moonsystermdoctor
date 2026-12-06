@@ -120,3 +120,23 @@ async test "selection includes prerequisites and cancellation avoids execution" 
   let results = registry.run(@moonsystemdoctor.context(), cancellation=token)
   assert_eq(results[0].finding.code, "cancelled")
 }
+
+///|
+async test "run budget wins when it coincides with a rule deadline" {
+  let registry = @moonsystemdoctor.Registry::new()
+  registry.register(
+    @moonsystemdoctor.rule(
+      "slow",
+      "test",
+      _ => {
+        @async.sleep(500)
+        @moonsystemdoctor.finding(Passed, "ok", "ok")
+      },
+      timeout_ms=35,
+    ),
+  )
+  let results = registry.run(@moonsystemdoctor.context(), budget_ms=35)
+  assert_eq(results[0].finding.code, "budget_exhausted")
+  assert_eq(results[0].finding.status.label(), "skipped")
+  assert_false(@moonsystemdoctor.run_completed(results))
+}

@@ -209,7 +209,8 @@ async fn execute_rule(
   } else if blocked {
     finding(Skipped, "dependency_blocked", "A prerequisite did not pass")
   } else {
-    let timeout = if remaining < r.timeout_ms.to_int64() {
+    let budget_deadline = remaining <= r.timeout_ms.to_int64()
+    let timeout = if budget_deadline {
       remaining.to_int()
     } else {
       r.timeout_ms
@@ -228,7 +229,7 @@ async fn execute_rule(
           ])
         }) {
         Some(value) => value
-        None if remaining < r.timeout_ms.to_int64() =>
+        None if budget_deadline =>
           finding(Skipped, "budget_exhausted", "Run budget exhausted")
         None =>
           finding(
