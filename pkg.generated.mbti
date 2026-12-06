@@ -32,6 +32,8 @@ pub fn probe_key(Probe) -> String
 
 pub fn read_moon_dependency(String, String) -> (String, String)? raise DoctorError
 
+pub fn redact_message(String, Array[String]) -> String
+
 pub fn remediation_for(String) -> String
 
 pub fn render_report(Array[DiagnosticResult], String, secrets? : Array[String], max_bytes? : Int32, metadata? : ReportMetadata) -> String raise DoctorError
@@ -39,6 +41,8 @@ pub fn render_report(Array[DiagnosticResult], String, secrets? : Array[String], 
 pub fn report_metadata(started_at_unix_ms? : UInt64, os? : String, backend? : String) -> ReportMetadata
 
 pub fn rule(String, String, async (Context) -> Finding, name? : String, severity? : Severity, priority? : Int32, dependencies? : Array[String], enabled? : Bool, timeout_ms? : Int32) -> Rule
+
+pub fn run_completed(Array[DiagnosticResult]) -> Bool
 
 pub fn safe_relative(String) -> Bool
 

@@ -14,8 +14,30 @@ pub fn safe_relative(path : String) -> Bool {
   parts
   .iter()
   .all(p => {
-    !p.is_empty() && p != ".." && !p.has_suffix(".") && !p.has_suffix(" ")
+    !p.is_empty() &&
+    !p.has_suffix(".") &&
+    !p.has_suffix(" ") &&
+    !p.iter().any(c => "<>\"|?*".contains_char(c)) &&
+    !windows_device_name(p)
   })
+}
+
+///|
+fn windows_device_name(part : StringView) -> Bool {
+  let stem = match part.split_once(".") {
+    Some((name, _)) => name
+    None => part
+  }
+  let name = stem.trim_end(chars=" ").to_owned().to_upper()
+  match name {
+    "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" => true
+    _ =>
+      match name.to_array() {
+        ['C', 'O', 'M', digit] | ['L', 'P', 'T', digit] =>
+          (digit >= '0' && digit <= '9') || "¹²³".contains_char(digit)
+        _ => false
+      }
+  }
 }
 
 ///|
@@ -61,7 +83,7 @@ pub fn sensitive_key(key : String) -> Bool {
   let key = key.to_lower()
   [
     "token", "password", "secret", "credential", "authorization", "cookie", "private_key",
-    "api_key",
+    "api_key", "apikey", "access_key", "database_url", "db_pass", "ssh_key",
   ]
   .iter()
   .any(k => key.contains(k))

@@ -3,7 +3,8 @@ test "portable paths deny traversal absolute drives alternate streams and contro
   for
     path in [
       "../secret", "a/../../x", "C:\\secret", "//server/share", "a\\..\\b", "file:stream",
-      "a/", "a\u0000b", "a/../b", "a./b",
+      "a/", "a\u0000b", "a/../b", "a./b", "sub/NUL.txt", "aux .json", "sub/COM¹",
+      "LPT1.txt", "a?/b",
     ] {
     assert_false(@moonsystemdoctor.safe_relative(path), msg=path)
   }
@@ -18,6 +19,10 @@ test "portable paths deny traversal absolute drives alternate streams and contro
   )
   @moonsystemdoctor.validate_input("{\"text\":\"[[[\"}", max_depth=1)
   assert_true(@moonsystemdoctor.sensitive_key("MY_API_TOKEN"))
+  for
+    key in ["AWS_ACCESS_KEY_ID", "DATABASE_URL", "DB_PASS", "SSH_KEY", "APIKEY"] {
+    assert_true(@moonsystemdoctor.sensitive_key(key))
+  }
   assert_false(
     @moonsystemdoctor.display_text("hello\u001b[31m").contains("\u001b"),
   )
