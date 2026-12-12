@@ -11,8 +11,18 @@ async test "network probes are opt-in and TCP reaches a loopback listener" {
   assert_eq(enabled[0].finding.code, "dns_resolved")
   let server = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
   defer server.close()
-  let result = @async.with_timeout(1000, () => {
-    host.inspect(Tcp("127.0.0.1", server.addr.port()))
+  let tcp = @doctor.Registry::new()
+  tcp.register(
+    @doctor.platform_check(
+      "loopback",
+      "network",
+      host,
+      Tcp("127.0.0.1", server.addr.port()),
+    ),
+  )
+  assert_eq(tcp.run(@doctor.context())[0].finding.code, "network_disabled")
+  let result = @async.with_timeout(2000, () => {
+    tcp.run(@doctor.context(allow_network=true))[0].finding
   })
   assert_eq(result.code, "tcp_connected")
   assert_eq(host.inspect(Tcp("localhost", 0)).code, "network_target")
