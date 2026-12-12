@@ -39,11 +39,20 @@ pub fn Configuration::parse(
     if entries.length() > 256 {
       raise DoctorError("inventory exceeds limit")
     }
-    for name, version in entries {
-      if name.is_empty() || name.length() > 256 {
+    for name, entry in entries {
+      if name.trim().is_empty() || name.length() > 256 {
         raise DoctorError("invalid inventory package name")
       }
-      let version = text(version)
+      let version = match entry {
+        Object(observation) => {
+          known_fields(observation, ["version", "source"])
+          inventory["dependency_source." + name] = dependency_source(
+            observation,
+          )
+          text_field(observation, "version")
+        }
+        _ => text(entry)
+      }
       Version::parse(version) |> ignore
       inventory["dependency." + name] = version
     }
@@ -99,7 +108,13 @@ pub fn Configuration::context(
   platform : &Platform,
   allow_network~ : Bool = false,
 ) -> Context {
-  let facts = platform.facts()
+  // Inventory is explicit. A host variable with a reserved fact name must
+  // never stand in for a dependency or for a missing source observation.
+  let facts = platform
+    .facts()
+    .filter((key, _) => {
+      !key.has_prefix("dependency.") && !key.has_prefix("dependency_source.")
+    })
   for key, value in self.inventory {
     facts[key] = value
   }
