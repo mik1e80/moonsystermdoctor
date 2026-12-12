@@ -76,6 +76,19 @@ fn clean_result(
   secrets : Array[String],
 ) -> DiagnosticResult {
   let f = result.finding
+  // Extend the caller's redaction set only for this finding. Mask copies in
+  // messages, guidance, and other evidence before any display truncation.
+  let local_secrets = f.evidence
+    .iter()
+    .take(32)
+    .filter(e => !e.value.is_empty() && (e.sensitive || sensitive_key(e.key)))
+    .map(e => e.value)
+    .collect()
+  let secrets = if local_secrets.is_empty() {
+    secrets
+  } else {
+    secrets + local_secrets
+  }
   let evidence = f.evidence
     .iter()
     .take(32)

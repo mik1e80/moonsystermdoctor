@@ -80,10 +80,14 @@ pub fn validate_input(
 
 ///|
 pub fn sensitive_key(key : String) -> Bool {
-  let key = key.to_lower()
+  let key = key
+    .to_lower()
+    .replace_all(old="_", new="")
+    .replace_all(old="-", new="")
+    .replace_all(old=".", new="")
   [
-    "token", "password", "secret", "credential", "authorization", "cookie", "private_key",
-    "api_key", "apikey", "access_key", "database_url", "db_pass", "ssh_key",
+    "token", "password", "secret", "credential", "authorization", "cookie", "privatekey",
+    "apikey", "accesskey", "databaseurl", "dbpass", "sshkey",
   ]
   .iter()
   .any(k => key.contains(k))

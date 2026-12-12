@@ -20,7 +20,10 @@ test "portable paths deny traversal absolute drives alternate streams and contro
   @moonsystemdoctor.validate_input("{\"text\":\"[[[\"}", max_depth=1)
   assert_true(@moonsystemdoctor.sensitive_key("MY_API_TOKEN"))
   for
-    key in ["AWS_ACCESS_KEY_ID", "DATABASE_URL", "DB_PASS", "SSH_KEY", "APIKEY"] {
+    key in [
+      "AWS_ACCESS_KEY_ID", "DATABASE_URL", "DB_PASS", "SSH_KEY", "APIKEY", "X-Api-Key",
+      "privateKey", "aws.accessKeyId",
+    ] {
     assert_true(@moonsystemdoctor.sensitive_key(key))
   }
   assert_false(

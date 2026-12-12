@@ -54,6 +54,35 @@ test "reports redact known secrets and credential evidence before serialization"
 }
 
 ///|
+test "sensitive evidence values are hidden when repeated within the same finding" {
+  let result : @moonsystemdoctor.DiagnosticResult = {
+    rule_id: "custom",
+    category: "example",
+    severity: Medium,
+    duration_ms: 1L,
+    finding: @moonsystemdoctor.finding(
+      Failed,
+      "example",
+      "trace=sunrise42",
+      remediation="Replace sunset43",
+      evidence=[
+        { key: "trace", value: "sunrise42", sensitive: true, },
+        { key: "X-API-Key", value: "sunset43", sensitive: false, },
+        { key: "note", value: "sunrise42 and sunset43", sensitive: false, },
+        { key: "mode", value: "public", sensitive: false, },
+      ],
+    ),
+  }
+  for format in ["json", "markdown", "text"] {
+    let report = @moonsystemdoctor.render_report([result], format)
+    assert_false(report.contains("sunrise42"))
+    assert_false(report.contains("sunset43"))
+    assert_true(report.contains("public"))
+    assert_true(report.contains("REDACTED"))
+  }
+}
+
+///|
 test "report limits count UTF-8 bytes and indicate incomplete runs" {
   let result : @moonsystemdoctor.DiagnosticResult = {
     rule_id: "time",
