@@ -38,6 +38,16 @@ fn RuleGraph::advance(
 }
 
 ///|
+fn compare_ready(a : Rule, b : Rule) -> Int32 {
+  let order = a.priority.compare(b.priority)
+  if order == 0 {
+    a.id.compare(b.id)
+  } else {
+    order
+  }
+}
+
+///|
 /// Validate the complete graph before any checks run; selection includes prerequisites.
 pub fn Registry::plan(
   self : Registry,
@@ -61,14 +71,7 @@ pub fn Registry::plan(
   }
   // The core priority queue pops the greatest item. Reverse the comparison
   // without negating user priorities, which can span all of Int32.
-  pending.sort_by((a, b) => {
-    let order = a.priority.compare(b.priority)
-    if order == 0 {
-      a.id.compare(b.id)
-    } else {
-      order
-    }
-  })
+  pending.sort_by(compare_ready)
   let indices = Map([])
   let graph = RuleGraph::new(pending)
   let ready : @priority_queue.PriorityQueue[Int32] = @priority_queue.from_array([],
@@ -145,10 +148,15 @@ pub async fn Registry::run(
   }
   let plan = self.plan(selected~)
   let graph = RuleGraph::new(plan)
+  // Parallel completions can release a high-priority rule earlier than the
+  // serial plan predicts. Keep the plan only for reporting and rank the
+  // current ready queue independently.
+  let by_priority = plan.copy()
+  by_priority.sort_by(compare_ready)
   let indices = Map([])
   let ready : @priority_queue.PriorityQueue[Int32] = @priority_queue.from_array([],
   )
-  for i, r in plan {
+  for i, r in by_priority {
     indices[r.id] = i
     if r.dependencies.is_empty() {
       ready.push(-i)
@@ -163,7 +171,7 @@ pub async fn Registry::run(
     let mut running = 0
     while outcomes.length() < plan.length() {
       while running < jobs && ready.pop() is Some(index) {
-        let r = plan[-index]
+        let r = by_priority[-index]
         let blocked = r.dependencies
           .iter()
           .any(id => {

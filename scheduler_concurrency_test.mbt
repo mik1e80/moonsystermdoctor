@@ -59,3 +59,40 @@ async test "a completed prerequisite releases its dependent while another job is
   assert_eq(results[0].finding.code, "cancelled")
   assert_eq(results.map(r => r.rule_id), ["a-slow", "b-quick", "c-dependent"])
 }
+
+///|
+async test "late ready rules compete by priority while reports retain plan order" {
+  let registry = @moonsystemdoctor.Registry::new()
+  let started = []
+  let wake = @cond_var.Cond()
+  for
+    (id, priority, prerequisites) in [
+      ("a", -2, []),
+      ("b", 2, []),
+      ("x", 0, ["a"]),
+      ("y", 1, ["a"]),
+      ("z", -1, ["b"]),
+    ] {
+    registry.register(
+      @moonsystemdoctor.rule(
+        id,
+        "demo",
+        _ => {
+          started.push(id)
+          wake.broadcast()
+          while (id == "b" && !started.contains("x")) ||
+                (id == "x" && !started.contains("z")) {
+            wake.wait()
+          }
+          @moonsystemdoctor.finding(Passed, "ok", "ok")
+        },
+        priority~,
+        dependencies=prerequisites,
+      ),
+    )
+  }
+  let results = registry.run(@moonsystemdoctor.context(), jobs=2)
+  assert_eq(@moonsystemdoctor.summarize(results).passed, 5)
+  assert_eq(results.map(r => r.rule_id), ["a", "x", "y", "b", "z"])
+  assert_eq(started.filter(id => id == "z" || id == "y"), ["z", "y"])
+}

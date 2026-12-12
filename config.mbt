@@ -84,22 +84,31 @@ pub fn Configuration::selection(
   profile? : String,
   category? : String,
 ) -> Array[String] raise DoctorError {
-  let ids = match profile {
-    None => self.registry.plan().map(r => r.id)
-    Some(name) =>
-      self.profiles
-      .get(name)
-      .unwrap_or_else(() => raise DoctorError("unknown profile"))
+  let rules = match profile {
+    None => self.registry.plan()
+    Some(name) => {
+      let ids = self.profiles
+        .get(name)
+        .unwrap_or_else(() => raise DoctorError("unknown profile"))
+      // A library caller can change the registry after parsing a profile.
+      ids.map(id => {
+        guard self.registry.get(id) is Some(rule) && rule.enabled else {
+          raise DoctorError("unknown or disabled selection: \{id}")
+        }
+        rule
+      })
+    }
   }
-  let ids = match category {
-    None => ids
-    Some(cat) =>
-      ids.filter(id => self.registry.get(id).unwrap().category == cat)
+  let selected = []
+  for rule in rules {
+    if category is None || category == Some(rule.category) {
+      selected.push(rule.id)
+    }
   }
-  if ids.is_empty() {
+  if selected.is_empty() {
     raise DoctorError("selection has no enabled rules")
   }
-  ids.copy()
+  selected
 }
 
 ///|
