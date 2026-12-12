@@ -42,12 +42,13 @@ moon run cmd/doctor -- version
 moon run cmd/doctor -- check --config examples/doctor.json --profile development
 moon run cmd/doctor -- check --category toolchain --jobs 4 --format json
 moon run cmd/doctor -- check --config examples/moon-dependency.json --format json
+moon run cmd/doctor -- check --config examples/inventory.json --category dependency --format json
 moon run cmd/doctor -- check --config examples/doctor.json --profile network --allow-network
 moon run cmd/doctor -- check --config examples/doctor.json --profile development --format markdown
 moon run cmd/doctor -- check --config examples/failure.json
 ```
 
-最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 中的依赖版本为演示观测数据，不声称已安装该软件包。
+最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 与 `examples/inventory.json` 中的依赖均为演示数据。带来源的清单对象需要本分支的候选版，0.1.1 可使用版本字符串或通过已有的 Moon 快照检查来源。
 
 ## 构建独立 CLI
 
