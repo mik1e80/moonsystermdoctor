@@ -48,6 +48,42 @@ fn json_at(value : Json, path : Array[String]) -> Json? {
 }
 
 ///|
+fn field_schema_error(field : Field) -> String? {
+  if field.path.is_empty() || field.path.length() > 16 {
+    return Some("Invalid field path")
+  }
+  if !field.allowed.is_empty() && !(field.kind is Text) {
+    return Some("Allowed values require a text field")
+  }
+  if (field.minimum is Some(_) || field.maximum is Some(_)) &&
+    !(field.kind is Number) {
+    return Some("Bounds require a number field")
+  }
+  if (field.minimum is Some(lo) && (lo.is_inf() || lo.is_nan())) ||
+    (field.maximum is Some(hi) && (hi.is_inf() || hi.is_nan())) {
+    return Some("Bounds must be finite")
+  }
+  if field.minimum is Some(lo) && field.maximum is Some(hi) && lo > hi {
+    return Some("Minimum exceeds maximum")
+  }
+  if field.requires.length() > 64 ||
+    field.requires.iter().any(p => p.is_empty() || p.length() > 16) {
+    return Some("Invalid required field paths")
+  }
+  None
+}
+
+///|
+fn field_evidence(field : Field) -> Array[Evidence] {
+  let location = field.path
+    .map(segment => {
+      segment.replace_all(old="~", new="~0").replace_all(old="/", new="~1")
+    })
+    .join("/")
+  [{ key: "json_pointer", value: "/" + location, sensitive: false, }]
+}
+
+///|
 pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
   validate_input(text) catch {
     _ =>
@@ -86,6 +122,16 @@ pub fn validate_configuration_value(
   if fields.length() > 256 {
     return finding(Error, "config_limit", "Too many field constraints")
   }
+  for field in fields {
+    if field_schema_error(field) is Some(message) {
+      return finding(
+        Error,
+        "config_schema",
+        message,
+        evidence=field_evidence(field),
+      )
+    }
+  }
   if !(value is Object(_)) {
     return finding(
       Failed,
@@ -94,43 +140,7 @@ pub fn validate_configuration_value(
     )
   }
   for field in fields {
-    if field.path.is_empty() || field.path.length() > 16 {
-      return finding(Error, "config_schema", "Invalid field path")
-    }
-    let location = field.path
-      .map(segment => {
-        segment.replace_all(old="~", new="~0").replace_all(old="/", new="~1")
-      })
-      .join("/")
-    let evidence = [
-      { key: "json_pointer", value: "/" + location, sensitive: false, },
-    ]
-    if (field.minimum is Some(_) || field.maximum is Some(_)) &&
-      !(field.kind is Number) {
-      return finding(
-        Error,
-        "config_schema",
-        "Bounds require a number field",
-        evidence~,
-      )
-    }
-    if field.minimum is Some(lo) && field.maximum is Some(hi) && lo > hi {
-      return finding(
-        Error,
-        "config_schema",
-        "Minimum exceeds maximum",
-        evidence~,
-      )
-    }
-    if field.requires.length() > 64 ||
-      field.requires.iter().any(p => p.is_empty() || p.length() > 16) {
-      return finding(
-        Error,
-        "config_schema",
-        "Invalid required field paths",
-        evidence~,
-      )
-    }
+    let evidence = field_evidence(field)
     match json_at(value, field.path) {
       None =>
         if field.required {
@@ -160,7 +170,9 @@ pub fn validate_configuration_value(
           )
         }
         if item is Number(n, ..) {
-          if (field.minimum is Some(lo) && n < lo) ||
+          if n.is_nan() ||
+            n.is_inf() ||
+            (field.minimum is Some(lo) && n < lo) ||
             (field.maximum is Some(hi) && n > hi) {
             return finding(
               Failed,
@@ -182,24 +194,15 @@ pub fn validate_configuration_value(
             )
           }
         }
-        if !field.allowed.is_empty() {
-          match item {
-            String(s) =>
-              if !field.allowed.contains(s) {
-                return finding(
-                  Failed,
-                  "config_value",
-                  "A configuration field has a disallowed value",
-                  evidence~,
-                )
-              }
-            _ =>
-              return finding(
-                Error,
-                "config_schema",
-                "Allowed values require a text field",
-              )
-          }
+        if item is String(s) &&
+          !field.allowed.is_empty() &&
+          !field.allowed.contains(s) {
+          return finding(
+            Failed,
+            "config_value",
+            "A configuration field has a disallowed value",
+            evidence~,
+          )
         }
       }
     }
@@ -216,6 +219,14 @@ pub fn configuration_rule(
 ) -> Rule raise DoctorError {
   if !safe_relative(path) {
     raise DoctorError("unsafe configuration path")
+  }
+  if fields.length() > 256 {
+    raise DoctorError("too many field constraints")
+  }
+  for f in fields {
+    if field_schema_error(f) is Some(message) {
+      raise DoctorError(message)
+    }
   }
   let schema = fields.map(f => {
     ..f,
