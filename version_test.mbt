@@ -64,3 +64,38 @@ async test "dependency distinguishes missing mismatch conflict and malformed inv
   )
   assert_eq(mismatch[0].finding.code, "dependency_mismatch")
 }
+
+///|
+test "requirements detect gaps between releases and prereleases" {
+  for
+    requirement in [
+      ">1.0.0 <1.0.1", "<0.0.0", ">1.0.0-alpha <1.0.0-alpha.0", ">2147483647.2147483647.2147483647",
+    ] {
+    assert_true(@moonsystemdoctor.Requirement::parse(requirement).conflicts())
+  }
+  for
+    requirement in [
+      ">1.0.0 <1.0.2", ">1.0.0 <1.0.1-alpha", ">1.0.0-alpha <=1.0.0-alpha.0", ">1.0.2147483647 <=1.1.0",
+    ] {
+    assert_false(@moonsystemdoctor.Requirement::parse(requirement).conflicts())
+  }
+}
+
+///|
+test "caret and tilde ranges handle the maximum component without overflow" {
+  for
+    (constraint, accepted, rejected) in [
+      ("~1.2147483647.4", "1.2147483647.5", "2.0.0"),
+      ("^0.2147483647.4", "0.2147483647.5", "1.0.0"),
+      ("^0.0.2147483647", "0.0.2147483647", "0.1.0"),
+      ("^2147483647.0.0", "2147483647.2147483647.2147483647", "2147483646.9.0"),
+      ("^2147483647.0.0 <2147483647.2.0", "2147483647.1.0", "2147483647.2.0"),
+    ] {
+    let requirement = @moonsystemdoctor.Requirement::parse(constraint)
+    assert_false(requirement.conflicts())
+    assert_true(requirement.accepts(@moonsystemdoctor.Version::parse(accepted)))
+    assert_false(
+      requirement.accepts(@moonsystemdoctor.Version::parse(rejected)),
+    )
+  }
+}

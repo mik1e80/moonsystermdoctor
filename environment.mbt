@@ -1,8 +1,29 @@
 ///|
+/// Native Windows snapshots contain upper-case aliases. Mock platforms can
+/// supply the original spelling, so also handle mixed-case keys there.
+fn lookup_fact(facts : Map[String, String], key : String) -> String? {
+  if facts.get(key) is Some(value) {
+    return Some(value)
+  }
+  if facts.get("doctor.os") == Some("windows") {
+    let upper = key.to_upper()
+    if facts.get(upper) is Some(value) {
+      return Some(value)
+    }
+    for name, value in facts {
+      if name.to_upper() == upper {
+        return Some(value)
+      }
+    }
+  }
+  None
+}
+
+///|
 /// Check presence without putting the variable's value in a report.
 pub fn environment_rule(id : String, key : String, expected? : String) -> Rule {
   rule(id, "environment", ctx => {
-    match ctx.facts.get(key) {
+    match lookup_fact(ctx.facts, key) {
       None =>
         finding(
           Failed,
@@ -45,7 +66,28 @@ pub fn inspect_path(
 ) -> Finding {
   let separator = if windows { ";" } else { ":" }
   let entries = value.split(separator).map(v => v.to_owned()).collect()
-  if entries.iter().any(v => v.trim().is_empty()) {
+  fn normalize(value : String) -> String {
+    if windows {
+      value
+      .trim(chars="\"")
+      .to_owned()
+      .replace_all(old="/", new="\\")
+      .to_lower()
+    } else {
+      value
+    }
+  }
+  let normalized = entries.map(normalize)
+  let wanted = normalize(required)
+  if wanted.trim().is_empty() || !normalized.contains(wanted) {
+    return finding(
+      Failed,
+      "path_missing",
+      "Required directory is not a PATH entry",
+      remediation="Add the required directory to PATH",
+    )
+  }
+  if normalized.iter().any(v => v.trim().is_empty()) {
     return finding(
       Warning,
       "path_empty_entry",
@@ -53,34 +95,19 @@ pub fn inspect_path(
       remediation="Remove empty PATH entries",
     )
   }
-  let normalized = entries.map(v => if windows { v.to_lower() } else { v })
-  let wanted = if windows { required.to_lower() } else { required }
-  if normalized.iter().any(v => v == wanted) {
-    let seen : Map[String, Bool] = Map([])
-    for entry in normalized {
-      if seen.contains(entry) {
-        return finding(
-          Warning,
-          "path_duplicate",
-          "PATH contains duplicate entries",
-          remediation="Remove duplicate PATH entries",
-        )
-      }
-      seen[entry] = true
+  let seen : Map[String, Bool] = Map([])
+  for entry in normalized {
+    if seen.contains(entry) {
+      return finding(
+        Warning,
+        "path_duplicate",
+        "PATH contains duplicate entries",
+        remediation="Remove duplicate PATH entries",
+      )
     }
-    finding(
-      Passed,
-      "path_present",
-      "Required directory is a complete PATH entry",
-    )
-  } else {
-    finding(
-      Failed,
-      "path_missing",
-      "Required directory is not a PATH entry",
-      remediation="Add the required directory to PATH",
-    )
+    seen[entry] = true
   }
+  finding(Passed, "path_present", "Required directory is a complete PATH entry")
 }
 
 ///|
@@ -90,7 +117,7 @@ pub fn path_rule(
   windows~ : Bool = false,
 ) -> Rule {
   rule(id, "environment", ctx => {
-    match ctx.facts.get("PATH") {
+    match lookup_fact(ctx.facts, "PATH") {
       Some(value) => inspect_path(value, required, windows~)
       None => finding(Failed, "path_missing", "PATH is absent")
     }

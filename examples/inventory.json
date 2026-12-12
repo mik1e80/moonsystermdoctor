@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "inventory": {
+    "example/library": {"version": "1.2.3", "source": "registry"}
+  },
+  "rules": [
+    {"id": "project", "type": "filesystem", "path": "moon.mod", "kind": "file", "access": "read"},
+    {"id": "library", "type": "dependency", "package": "example/library", "constraint": ">=1.0.0,>=1.2.0,<2.0.0", "source": "registry", "dependencies": ["project"]}
+  ]
+}

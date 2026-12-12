@@ -11,8 +11,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: hustcer/setup-moonbit@v1.26
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
           version: '0.10.17+d971670cd'
           core-version: '0.10.17+d971670cd'
@@ -20,7 +20,7 @@ jobs:
       - run: moon build --target native --release --deny-warn cmd/doctor
       - name: Verify release binary
         run: ./_build/native/release/build/cmd/doctor/doctor.exe version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moon-system-doctor-${{ matrix.os }}
           path: _build/native/release/build/cmd/doctor/doctor.exe

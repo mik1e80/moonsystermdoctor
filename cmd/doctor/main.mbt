@@ -21,10 +21,12 @@ async fn run() -> Int32 {
     Some(path) => @core.Configuration::parse(host.read(path), host)
   }
   if options.command is Rules {
+    let secrets = @core.secret_values(host.facts())
     for rule in config.registry.list() {
       println(
-        @core.display_text(
+        @core.redact_message(
           "\{rule.id}\t\{rule.category}\tenabled=\{rule.enabled}\t\{rule.name}",
+          secrets,
         ),
       )
     }
@@ -53,14 +55,22 @@ async fn run() -> Int32 {
       metadata~,
     ),
   )
-  @core.summarize(results).exit_code(strict=options.strict)
+  let code = @core.summarize(results).exit_code(strict=options.strict)
+  if code == 0 && options.require_complete && !@core.run_completed(results) {
+    1
+  } else {
+    code
+  }
 }
 
 ///|
 async fn main {
   let code = run() catch {
     @core.DoctorError(reason) => {
-      @stdio.stderr.write("doctor: " + @core.display_text(reason) + "\n")
+      let secrets = @core.secret_values(@env.get_env_vars())
+      @stdio.stderr.write(
+        "doctor: " + @core.redact_message(reason, secrets) + "\n",
+      )
       2
     }
     _ => {

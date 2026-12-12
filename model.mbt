@@ -74,7 +74,7 @@ pub fn finding(
     code,
     message,
     evidence,
-    remediation: if remediation.is_empty() {
+    remediation: if remediation.is_empty() && status != Passed {
       remediation_for(code)
     } else {
       remediation

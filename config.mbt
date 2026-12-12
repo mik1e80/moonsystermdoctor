@@ -39,11 +39,20 @@ pub fn Configuration::parse(
     if entries.length() > 256 {
       raise DoctorError("inventory exceeds limit")
     }
-    for name, version in entries {
-      if name.is_empty() || name.length() > 256 {
+    for name, entry in entries {
+      if name.trim().is_empty() || name.length() > 256 {
         raise DoctorError("invalid inventory package name")
       }
-      let version = text(version)
+      let version = match entry {
+        Object(observation) => {
+          known_fields(observation, ["version", "source"])
+          inventory["dependency_source." + name] = dependency_source(
+            observation,
+          )
+          text_field(observation, "version")
+        }
+        _ => text(entry)
+      }
       Version::parse(version) |> ignore
       inventory["dependency." + name] = version
     }
@@ -75,22 +84,31 @@ pub fn Configuration::selection(
   profile? : String,
   category? : String,
 ) -> Array[String] raise DoctorError {
-  let ids = match profile {
-    None => self.registry.plan().map(r => r.id)
-    Some(name) =>
-      self.profiles
-      .get(name)
-      .unwrap_or_else(() => raise DoctorError("unknown profile"))
+  let rules = match profile {
+    None => self.registry.plan()
+    Some(name) => {
+      let ids = self.profiles
+        .get(name)
+        .unwrap_or_else(() => raise DoctorError("unknown profile"))
+      // A library caller can change the registry after parsing a profile.
+      ids.map(id => {
+        guard self.registry.get(id) is Some(rule) && rule.enabled else {
+          raise DoctorError("unknown or disabled selection: \{id}")
+        }
+        rule
+      })
+    }
   }
-  let ids = match category {
-    None => ids
-    Some(cat) =>
-      ids.filter(id => self.registry.get(id).unwrap().category == cat)
+  let selected = []
+  for rule in rules {
+    if category is None || category == Some(rule.category) {
+      selected.push(rule.id)
+    }
   }
-  if ids.is_empty() {
+  if selected.is_empty() {
     raise DoctorError("selection has no enabled rules")
   }
-  ids.copy()
+  selected
 }
 
 ///|
@@ -99,7 +117,13 @@ pub fn Configuration::context(
   platform : &Platform,
   allow_network~ : Bool = false,
 ) -> Context {
-  let facts = platform.facts()
+  // Inventory is explicit. A host variable with a reserved fact name must
+  // never stand in for a dependency or for a missing source observation.
+  let facts = platform
+    .facts()
+    .filter((key, _) => {
+      !key.has_prefix("dependency.") && !key.has_prefix("dependency_source.")
+    })
   for key, value in self.inventory {
     facts[key] = value
   }
@@ -132,12 +156,14 @@ pub fn default_configuration(
     ),
   )
   registry.register(
-    platform_check(
-      "filesystem.module",
-      "filesystem",
-      platform,
-      File("moon.mod", Read),
-    ),
+    rule("filesystem.module", "filesystem", _ => {
+      let current = platform.inspect(TypedFile("moon.mod", Read, RegularFile))
+      if current.code == "file_missing" {
+        platform.inspect(TypedFile("moon.mod.json", Read, RegularFile))
+      } else {
+        current
+      }
+    }),
   )
   for
     pair in [

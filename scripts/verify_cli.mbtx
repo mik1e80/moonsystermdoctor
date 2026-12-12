@@ -9,20 +9,38 @@ import {
 
 async fn main {
   let executable = "_build/native/debug/build/cmd/doctor/doctor.exe"
+  let root = @fs.tmpdir(prefix="msd-cli-")
+  defer @fs.rmdir(root, recursive=true)
+  let config =
+    #|{"schema_version":1,"inventory":{"example/lib":{"version":"1.2.3","source":"local"}},"rules":[
+    #|{"id":"source","type":"dependency","package":"example/lib","source":"registry","constraint":"*","priority":200},
+    #|{"id":"missing","type":"dependency","package":"example/absent","constraint":"*"},
+    #|{"id":"denied","type":"tool","tool":"unlisted_example"}
+    #|],"profiles":{"dependencies":["source","missing"],"errors":["source","denied"]}}
+  @fs.write_file(root + "/checks.json", config)
   let cases = [
     ("version", ["version"], 0),
     ("list", ["rules", "list"], 0),
     ("default", ["check", "--format", "json"], 0),
     ("configured", ["check", "--config", "examples/doctor.json", "--profile", "development", "--jobs", "4", "--format", "json"], 0),
     ("dependency-snapshot", ["check", "--config", "examples/moon-dependency.json", "--format", "json"], 0),
+    ("inventory", ["check", "--config", "examples/inventory.json", "--category", "dependency", "--format", "json"], 0),
+    ("context-isolation", ["check", "--root", root, "--config", "checks.json", "--profile", "dependencies", "--format", "json"], 1),
+    ("execution-error", ["check", "--root", root, "--config", "checks.json", "--profile", "errors", "--format", "json"], 2),
+    ("text", ["check", "--config", "examples/failure.json", "--format", "text"], 1),
+    ("markdown", ["check", "--config", "examples/failure.json", "--format", "markdown"], 1),
     ("network-disabled", ["check", "--config", "examples/doctor.json", "--profile", "network", "--strict", "--format", "json"], 1),
+    ("require-complete", ["check", "--config", "examples/doctor.json", "--profile", "network", "--require-complete", "--format", "json"], 1),
     ("failure-isolation", ["check", "--config", "examples/failure.json", "--format", "json"], 1),
     ("invalid-input", ["check", "--unknown"], 2),
     ("invalid-profile", ["check", "--profile", "absent"], 2),
   ]
   let evidence : Array[Json] = []
   for (name, args, expected) in cases {
-    let (code, stdout, stderr) = @async.with_timeout(15000, () => @process.collect_output(executable, args, no_console_window=true))
+    let extra_env : Map[String, String] = if name == "context-isolation" {
+      { "dependency.example/absent": "1.2.3" }
+    } else { {} }
+    let (code, stdout, stderr) = @async.with_timeout(15000, () => @process.collect_output(executable, args, extra_env~, no_console_window=true))
     if code != expected { fail("CLI case \{name}: expected \{expected}, observed \{code}; \{stderr.text()}") }
     let output = stdout.text()
     if args.contains("json") {
@@ -30,9 +48,40 @@ async fn main {
       guard report is Object(fields) && fields.get("metadata") is Some(Object(meta)) && meta.get("backend") is Some(String("native")) && meta.get("started_at_unix_ms") is Some(Number(_, ..)) else {
         fail("CLI case \{name}: missing native run metadata")
       }
+      let expected_codes = match name {
+        "inventory" => ["file_accessible", "dependency_satisfied"]
+        "context-isolation" => ["dependency_missing", "dependency_source"]
+        "execution-error" => ["tool_denied", "dependency_source"]
+        "network-disabled" | "require-complete" => ["network_disabled"]
+        "dependency-snapshot" => ["dependency_satisfied"]
+        _ => []
+      }
+      if !expected_codes.is_empty() {
+        guard fields.get("results") is Some(Array(results)) && results.length() == expected_codes.length() else {
+          fail("CLI case \{name}: wrong result count")
+        }
+        for i, entry in results {
+          guard entry is Object(row) && row.get("code") is Some(String(actual)) && actual == expected_codes[i] else {
+            fail("CLI case \{name}: expected \{expected_codes[i]} at index \{i}")
+          }
+        }
+      }
+    }
+    if name == "text" && (!output.contains("file_missing") || !output.contains("suggestion:") || !output.contains("evidence:")) {
+      fail("Text output lacks diagnostics, remediation or evidence")
+    }
+    if name == "markdown" && (!output.contains("file&#95;missing") || !output.contains("| Remediation | Evidence |") || !output.contains("architecture=")) {
+      fail("Markdown output lacks diagnostics, remediation or evidence")
     }
     if name == "failure-isolation" {
       if !output.contains("dependency_blocked") || !output.contains("platform_identity") { fail("CLI did not isolate a failed prerequisite") }
+    }
+    if name == "require-complete" {
+      guard @json.parse(output) is Object(fields) &&
+        fields.get("completed") is Some(False) &&
+        fields.get("termination_reason") is Some(String("checks_not_executed")) else {
+        fail("CLI did not identify the incomplete run")
+      }
     }
     evidence.push({"case": name, "exit_code": code, "expected": expected})
     println("CLI \{name}: passed (exit \{code})")

@@ -24,6 +24,36 @@ async test "declarative config profiles include prerequisites and inventory feed
 }
 
 ///|
+test "category selection validates stale profiles and includes transitive prerequisites" {
+  let source =
+    #|{"schema_version":1,"rules":[
+    #|{"id":"base","type":"platform"},
+    #|{"id":"mid","type":"filesystem","path":"moon.mod","dependencies":["base"]},
+    #|{"id":"top","type":"tool","tool":"moon","dependencies":["mid"]},
+    #|{"id":"other","type":"tool","tool":"git"}
+    #|],"profiles":{"ci":["top"]}}
+  let config = @moonsystemdoctor.Configuration::parse(
+    source,
+    @moonsystemdoctor.MockPlatform::new(),
+  )
+  let selected = config.selection(profile="ci", category="toolchain")
+  assert_eq(config.registry.plan(selected~).map(r => r.id), [
+    "base", "mid", "top",
+  ])
+  config.registry.set_enabled("top", false)
+  assert_true(
+    (Some(config.selection(profile="ci")) catch { _ => None }) is None,
+  )
+  config.registry.unregister("top")
+  assert_true(
+    (Some(config.selection(profile="ci", category="toolchain")) catch {
+      _ => None
+    })
+    is None,
+  )
+}
+
+///|
 test "declarative config denies commands malformed fields cycles and unsafe paths" {
   let mock : &@moonsystemdoctor.Platform = @moonsystemdoctor.MockPlatform::new()
   for

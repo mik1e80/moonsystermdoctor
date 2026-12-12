@@ -42,12 +42,13 @@ moon run cmd/doctor -- version
 moon run cmd/doctor -- check --config examples/doctor.json --profile development
 moon run cmd/doctor -- check --category toolchain --jobs 4 --format json
 moon run cmd/doctor -- check --config examples/moon-dependency.json --format json
+moon run cmd/doctor -- check --config examples/inventory.json --category dependency --format json
 moon run cmd/doctor -- check --config examples/doctor.json --profile network --allow-network
 moon run cmd/doctor -- check --config examples/doctor.json --profile development --format markdown
 moon run cmd/doctor -- check --config examples/failure.json
 ```
 
-最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 中的依赖版本为演示观测数据，不声称已安装该软件包。
+最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 与 `examples/inventory.json` 中的依赖均为演示数据。带来源的清单对象需要本分支的候选版，0.1.1 可使用版本字符串或通过已有的 Moon 快照检查来源。
 
 ## 构建独立 CLI
 
@@ -60,7 +61,7 @@ moon build --target native --release cmd/doctor
 | 退出码 | 含义 |
 |---|---|
 | 0 | 无失败或执行异常；默认允许警告/跳过/不支持 |
-| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported |
+| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported；`--require-complete` 下也包括未完成运行 |
 | 2 | 参数/配置错误或规则执行 Error；高于诊断失败优先级 |
 
 ## 库和扩展规则
@@ -83,7 +84,7 @@ moon run examples/custom_rule
 
 ## 验证与文档
 
-按本次开发要求，仅执行指定关键测试和 CLI 验证，不运行全量测试。三平台 CI 也使用明确文件选择。具体命令和证据见 [测试说明](docs/testing.md)。
+默认 CI 运行三平台的关键测试和 CLI 验证。完整 Native 测试可从 Actions 单独启用。具体命令和证据见 [测试说明](docs/testing.md)。
 
 - [架构](docs/architecture.md) · [功能边界](docs/scope.md) · [规则格式与扩展](docs/rule-format.md)
 - [安全模型](docs/security.md) · [兼容性](docs/compatibility.md) · [实施映射](docs/implementation.md)
