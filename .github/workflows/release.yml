@@ -12,6 +12,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Make Git for Windows unzip available
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip.exe -ErrorAction SilentlyContinue)) {
+            $gitRoot = Split-Path -Parent (Split-Path -Parent (Get-Command git.exe).Source)
+            $gitUtilities = Join-Path $gitRoot 'usr\bin'
+            if (-not (Test-Path -LiteralPath (Join-Path $gitUtilities 'unzip.exe') -PathType Leaf)) {
+              throw "Git for Windows unzip.exe was not found at $gitUtilities"
+            }
+            $gitUtilities >> $env:GITHUB_PATH
+          }
       - uses: hustcer/setup-moonbit@618b32d610fecdbe9069cefcc01b7bcdb03ede29 # v1.26
         with:
           version: '0.10.17+d971670cd'
