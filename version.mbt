@@ -143,6 +143,33 @@ pub struct Requirement {
 }
 
 ///|
+fn Version::next_major(self : Version) -> Version? {
+  if self.major == 2147483647 {
+    None
+  } else {
+    Some({ major: self.major + 1, minor: 0, patch: 0, prerelease: [], })
+  }
+}
+
+///|
+fn Version::next_minor(self : Version) -> Version? {
+  if self.minor == 2147483647 {
+    self.next_major()
+  } else {
+    Some({ ..self, minor: self.minor + 1, patch: 0, prerelease: [], })
+  }
+}
+
+///|
+fn Version::next_patch(self : Version) -> Version? {
+  if self.patch == 2147483647 {
+    self.next_minor()
+  } else {
+    Some({ ..self, patch: self.patch + 1, prerelease: [], })
+  }
+}
+
+///|
 fn tighten_lower(
   current : (Version, Bool)?,
   bound : (Version, Bool),
@@ -230,24 +257,17 @@ pub fn Requirement::parse(text : String) -> Requirement raise DoctorError {
       "^" | "~" => {
         lower = tighten_lower(lower, (v, true))
         let next = if op == "~" {
-          (v.major, v.minor + 1, 0)
+          v.next_minor()
         } else if v.major > 0 {
-          (v.major + 1, 0, 0)
+          v.next_major()
         } else if v.minor > 0 {
-          (0, v.minor + 1, 0)
+          v.next_minor()
         } else {
-          (0, 0, v.patch + 1)
+          v.next_patch()
         }
-        if next.0 < 0 || next.1 < 0 || next.2 < 0 {
-          raise DoctorError("requirement bound overflow")
+        if next is Some(bound) {
+          upper = tighten_upper(upper, (bound, false))
         }
-        upper = tighten_upper(
-          upper,
-          (
-            { major: next.0, minor: next.1, patch: next.2, prerelease: [], },
-            false,
-          ),
-        )
       }
       _ => {
         lower = tighten_lower(lower, (v, true))
@@ -265,14 +285,8 @@ pub fn Requirement::conflicts(self : Requirement) -> Bool {
     Some((v, inclusive)) =>
       if inclusive || !v.prerelease.is_empty() {
         Some({ ..v, prerelease: [], })
-      } else if v.patch < 2147483647 {
-        Some({ ..v, patch: v.patch + 1, })
-      } else if v.minor < 2147483647 {
-        Some({ ..v, minor: v.minor + 1, patch: 0, })
-      } else if v.major < 2147483647 {
-        Some({ major: v.major + 1, minor: 0, patch: 0, prerelease: [], })
       } else {
-        None
+        v.next_patch()
       }
   }
   if first is Some(version) && self.accepts(version) {
