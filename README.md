@@ -42,12 +42,13 @@ moon run cmd/doctor -- version
 moon run cmd/doctor -- check --config examples/doctor.json --profile development
 moon run cmd/doctor -- check --category toolchain --jobs 4 --format json
 moon run cmd/doctor -- check --config examples/moon-dependency.json --format json
+moon run cmd/doctor -- check --config examples/inventory.json --category dependency --format json
 moon run cmd/doctor -- check --config examples/doctor.json --profile network --allow-network
 moon run cmd/doctor -- check --config examples/doctor.json --profile development --format markdown
 moon run cmd/doctor -- check --config examples/failure.json
 ```
 
-最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 中的依赖版本为演示观测数据，不声称已安装该软件包。
+最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 与 `examples/inventory.json` 中的依赖均为演示数据。带来源的清单对象需要本分支的候选版，0.1.1 可使用版本字符串或通过已有的 Moon 快照检查来源。
 
 ## 构建独立 CLI
 
@@ -60,15 +61,56 @@ moon build --target native --release cmd/doctor
 | 退出码 | 含义 |
 |---|---|
 | 0 | 无失败或执行异常；默认允许警告/跳过/不支持 |
-| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported |
+| 1 | 存在 Failed；`--strict` 下也包括 Warning/Skipped/Unsupported；`--require-complete` 下也包括未完成运行 |
 | 2 | 参数/配置错误或规则执行 Error；高于诊断失败优先级 |
 
 ## 库和扩展规则
 
-在另一个 MoonBit 项目中安装 0.1.1：
+独立项目可以使用已发布的 0.1.1。下面的最小示例与仓库的 `examples/basic` 使用相同的包别名和直接依赖。当前开发分支为 0.1.2-rc.1，候选版改动尚未包含在 0.1.1 中。
+
+在新目录建立 `moon.mod`。
+
+```moonbit
+name = "example/doctor_client"
+version = "0.1.0"
+preferred_target = "native"
+
+import {
+  "mik1e80/moonsystemdoctor@0.1.1",
+  "moonbitlang/async@0.22.5",
+}
+```
+
+在同一目录建立 `moon.pkg`。
+
+```moonbit
+import {
+  "mik1e80/moonsystemdoctor" @doctor,
+  "moonbitlang/async",
+}
+
+pkgtype(kind: "executable")
+```
+
+将以下内容保存为 `main.mbt`。也可以直接复制 [basic 示例](examples/basic/main.mbt)。
+
+```moonbit
+///|
+async fn main {
+  let registry = @doctor.Registry::new()
+  registry.register(@doctor.environment_rule("mode", "MODE", expected="ci"))
+  let results = @async.with_timeout(5000, () => {
+    registry.run(@doctor.context(facts={ "MODE": "ci" }))
+  })
+  println(@doctor.render_report(results, "text"))
+}
+```
+
+在该目录运行下列命令。最小示例使用模拟数据，应输出 `env_present` 和 `passed=1`。
 
 ```sh
-moon add mik1e80/moonsystemdoctor@0.1.1
+moon update
+moon run --target native .
 ```
 
 在 `moon.pkg` 中导入 `mik1e80/moonsystemdoctor` 即可使用诊断 API。需要真实宿主探测时，另外导入 `mik1e80/moonsystemdoctor/native`，并使用 Native 后端。
@@ -81,9 +123,15 @@ moon run examples/custom_rule
 
 公开 API 由根目录及各包的 `pkg.generated.mbti` 描述。宿主集成可实现 `Platform` Trait，或使用 `MockPlatform` 构造可重复故障环境。
 
+## 预发布版本与候选包
+
+版本约束默认排除预发布版。以 `moonc 1.0.0-rc1` 为例，`*` 和 `>=0.10.7` 会得到 `tool_version`。允许该预发布系列时可使用 `>=1.0.0-rc1`，约束只为显式提及的主、次、补丁版本组合开放预发布匹配。`tool_missing` 表示未找到工具。用于构建 Doctor 的编译器版本和运行时从 PATH 探测到的版本可能不同。
+
+[候选包工作流](.github/workflows/release.yml) 按平台生成 `doctor.tar.gz` 和 `doctor.tar.gz.sha256`。下载对应平台产物后，先核对压缩包摘要，再解压检查内部文件及构建来源。详见[发布与校验步骤](docs/releasing.md)。
+
 ## 验证与文档
 
-按本次开发要求，仅执行指定关键测试和 CLI 验证，不运行全量测试。三平台 CI 也使用明确文件选择。具体命令和证据见 [测试说明](docs/testing.md)。
+默认 CI 运行三平台的关键测试和 CLI 验证。完整 Native 测试可从 Actions 单独启用。具体命令和证据见 [测试说明](docs/testing.md)。
 
 - [架构](docs/architecture.md) · [功能边界](docs/scope.md) · [规则格式与扩展](docs/rule-format.md)
 - [安全模型](docs/security.md) · [兼容性](docs/compatibility.md) · [实施映射](docs/implementation.md)

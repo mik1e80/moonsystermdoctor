@@ -15,12 +15,24 @@ pub fn remediation_for(code : String) -> String {
       "Use a root-relative path without traversal or special path syntax"
     "tool_missing" =>
       "Install the required tool and ensure its directory is in PATH"
+    "tool_denied" =>
+      "Choose one of the supported version probes: moon, moonc, git, cc, clang or gcc"
     "tool_exit" | "tool_execution" | "tool_version_parse" =>
       "Verify the tool installation and its version command"
     "tool_version" | "tool_conflict" =>
       "Select a toolchain version compatible with the declared requirement"
     "dependency_missing" =>
       "Supply an observed dependency inventory from the package manager"
+    "dependency_snapshot_manifest" =>
+      "Check the manifest path, size, and read permissions under the diagnostic root"
+    "dependency_source" =>
+      "Compare the observed package source with the required source"
+    "resource_permission" =>
+      "Check current-user permissions for the selected resource or directory"
+    "resource_threshold" =>
+      "Set a nonnegative minimum for the requested resource"
+    "resource_unsupported" | "resource_unavailable" =>
+      "Choose a supported resource metric for the current host"
     "dependency_mismatch"
     | "dependency_conflict"
     | "dependency_invalid_version" =>

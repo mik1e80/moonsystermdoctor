@@ -29,6 +29,7 @@ pub struct Options {
   format : String
   allow_network : Bool
   strict : Bool
+  require_complete : Bool
   budget_ms : Int32
   jobs : Int32
 }

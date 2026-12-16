@@ -16,5 +16,7 @@
 MoonTelemetry 负责持续遥测；MoonHarness 负责测试任务执行；MoonDevStack 负责开发栈编排。
 本项目只提供一次性环境诊断，不接管以上职责。
 
+2026-12-06 复核 [Moon Doctor v0.3.0](https://github.com/sheldonshi115/moon-doctor) 的公开用法与配置。两者均有规则配置、严格模式和结构化报告。Moon Doctor 的 release profile 检查项目元数据、许可、测试示例及 CI 文件，并给出仓库评分。MoonSystemDoctor 对实际工具链、文件权限、资源和显式启用的网络目标执行检查，提供可被其它 MoonBit 项目调用的异步规则调度。
+
 当前赛事规则来源：https://moonbitlang.github.io/Hackathon2026/ （2026-12-01 核对）。
 以 MoonBit 为主、公开持续提交、必要测试和可运行示例；不承诺审核结果或报名窗口。

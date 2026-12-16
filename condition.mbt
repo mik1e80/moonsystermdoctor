@@ -27,8 +27,9 @@ pub fn Condition::evaluate(
     }
     match node {
       Always => true
-      Present(key) => facts.get(key) is Some(value) && value.trim().length() > 0
-      Equals(key, value) => facts.get(key) == Some(value)
+      Present(key) =>
+        lookup_fact(facts, key) is Some(value) && value.trim().length() > 0
+      Equals(key, value) => lookup_fact(facts, key) == Some(value)
       All(children) => {
         let mut value = true
         for child in children {

@@ -1,53 +1,102 @@
 ///|
+priv struct RuleGraph {
+  remaining : Map[String, Int32]
+  dependents : Map[String, Array[String]]
+}
+
+///|
+fn RuleGraph::new(rules : Array[Rule]) -> RuleGraph {
+  let remaining = Map([])
+  let dependents : Map[String, Array[String]] = Map([])
+  for r in rules {
+    remaining[r.id] = r.dependencies.length()
+    for dependency in r.dependencies {
+      match dependents.get(dependency) {
+        Some(users) => users.push(r.id)
+        None => dependents[dependency] = [r.id]
+      }
+    }
+  }
+  { remaining, dependents, }
+}
+
+///|
+fn RuleGraph::advance(
+  self : RuleGraph,
+  finished : String,
+  ready : (String) -> Unit,
+) -> Unit {
+  if self.dependents.get(finished) is Some(users) {
+    for dependent in users {
+      let pending = self.remaining[dependent] - 1
+      self.remaining[dependent] = pending
+      if pending == 0 {
+        ready(dependent)
+      }
+    }
+  }
+}
+
+///|
+fn compare_ready(a : Rule, b : Rule) -> Int32 {
+  let order = a.priority.compare(b.priority)
+  if order == 0 {
+    a.id.compare(b.id)
+  } else {
+    order
+  }
+}
+
+///|
 /// Validate the complete graph before any checks run; selection includes prerequisites.
 pub fn Registry::plan(
   self : Registry,
   selected~ : Array[String] = [],
 ) -> Array[Rule] raise DoctorError {
   let pending = self.list().filter(r => r.enabled)
+  let registered = Map([])
+  for rule in self.rules {
+    registered[rule.id] = rule.enabled
+  }
   for r in pending {
     for dep in r.dependencies {
-      match self.get(dep) {
+      match registered.get(dep) {
         None => raise DoctorError("unknown prerequisite: \{dep}")
-        Some(rule) =>
-          if !rule.enabled {
+        Some(enabled) =>
+          if !enabled {
             raise DoctorError("disabled prerequisite: \{dep}")
           }
       }
     }
   }
+  // The core priority queue pops the greatest item. Reverse the comparison
+  // without negating user priorities, which can span all of Int32.
+  pending.sort_by(compare_ready)
+  let indices = Map([])
+  let graph = RuleGraph::new(pending)
+  let ready : @priority_queue.PriorityQueue[Int32] = @priority_queue.from_array([],
+  )
+  for i, r in pending {
+    indices[r.id] = i
+    if r.dependencies.is_empty() {
+      ready.push(-i)
+    }
+  }
   let ordered : Array[Rule] = []
-  let done : Map[String, Bool] = Map([])
-  while pending.length() > 0 {
-    let mut best : Int32? = None
-    for i, r in pending {
-      if r.dependencies.iter().all(d => done.get(d).unwrap_or(false)) {
-        match best {
-          None => best = Some(i)
-          Some(j) =>
-            if r.priority < pending[j].priority ||
-              (r.priority == pending[j].priority && r.id < pending[j].id) {
-              best = Some(i)
-            }
-        }
-      }
-    }
-    match best {
-      None => raise DoctorError("dependency cycle detected")
-      Some(i) => {
-        let r = pending[i]
-        pending.remove(i) |> ignore
-        ordered.push(r)
-        done[r.id] = true
-      }
-    }
+  while ready.pop() is Some(index) {
+    let r = pending[-index]
+    ordered.push(r)
+    graph.advance(r.id, id => ready.push(-indices[id]))
+  }
+  if ordered.length() != pending.length() {
+    raise DoctorError("dependency cycle detected")
   }
   if selected.is_empty() {
     return ordered
   }
   let wanted : Map[String, Bool] = Map([])
   for id in selected {
-    if !done.contains(id) {
+    if !indices.contains(id) {
       raise DoctorError("unknown or disabled selection: \{id}")
     }
     wanted[id] = true
@@ -81,7 +130,7 @@ pub fn Cancellation::cancel(self : Cancellation) -> Unit {
 }
 
 ///|
-/// Run ready checks in bounded batches and return results in plan order.
+/// Keep up to jobs checks in flight and return results in plan order.
 /// Async callbacks must yield: CPU-bound infinite callbacks cannot be preempted.
 pub async fn Registry::run(
   self : Registry,
@@ -98,40 +147,57 @@ pub async fn Registry::run(
     raise DoctorError("invalid concurrency limit")
   }
   let plan = self.plan(selected~)
-  let start = @async.now()
-  let outcomes : Map[String, DiagnosticResult] = Map([])
-  while outcomes.length() < plan.length() {
-    let work : Array[async () -> DiagnosticResult] = []
-    for r in plan {
-      if outcomes.contains(r.id) ||
-        !r.dependencies.iter().all(id => outcomes.contains(id)) {
-        continue
-      }
-      let blocked = r.dependencies
-        .iter()
-        .any(id => {
-          match outcomes[id].finding.status {
-            Passed | Warning => false
-            _ => true
-          }
-        })
-      work.push(() => {
-        execute_rule(
-          r,
-          ctx,
-          cancellation,
-          blocked,
-          budget_ms.to_int64() - (@async.now() - start),
-        )
-      })
-      if work.length() == jobs {
-        break
-      }
-    }
-    for result in @async.all(work) {
-      outcomes[result.rule_id] = result
+  let graph = RuleGraph::new(plan)
+  // Parallel completions can release a high-priority rule earlier than the
+  // serial plan predicts. Keep the plan only for reporting and rank the
+  // current ready queue independently.
+  let by_priority = plan.copy()
+  by_priority.sort_by(compare_ready)
+  let indices = Map([])
+  let ready : @priority_queue.PriorityQueue[Int32] = @priority_queue.from_array([],
+  )
+  for i, r in by_priority {
+    indices[r.id] = i
+    if r.dependencies.is_empty() {
+      ready.push(-i)
     }
   }
+  let start = @async.now()
+  let outcomes : Map[String, DiagnosticResult] = Map([])
+  let completed : @aqueue.Queue[DiagnosticResult] = @aqueue.Queue(
+    kind=Blocking(jobs),
+  )
+  @async.with_task_group(group => {
+    let mut running = 0
+    while outcomes.length() < plan.length() {
+      while running < jobs && ready.pop() is Some(index) {
+        let r = by_priority[-index]
+        let blocked = r.dependencies
+          .iter()
+          .any(id => {
+            match outcomes[id].finding.status {
+              Passed | Warning => false
+              _ => true
+            }
+          })
+        group.spawn_bg(() => {
+          let result = execute_rule(
+            r,
+            ctx,
+            cancellation,
+            blocked,
+            budget_ms.to_int64() - (@async.now() - start),
+          )
+          completed.put(result)
+        })
+        running += 1
+      }
+      let result = completed.get()
+      running -= 1
+      outcomes[result.rule_id] = result
+      graph.advance(result.rule_id, id => ready.push(-indices[id]))
+    }
+  })
   plan.map(r => outcomes[r.id])
 }
 
@@ -151,7 +217,8 @@ async fn execute_rule(
   } else if blocked {
     finding(Skipped, "dependency_blocked", "A prerequisite did not pass")
   } else {
-    let timeout = if remaining < r.timeout_ms.to_int64() {
+    let budget_deadline = remaining <= r.timeout_ms.to_int64()
+    let timeout = if budget_deadline {
       remaining.to_int()
     } else {
       r.timeout_ms
@@ -170,6 +237,8 @@ async fn execute_rule(
           ])
         }) {
         Some(value) => value
+        None if budget_deadline =>
+          finding(Skipped, "budget_exhausted", "Run budget exhausted")
         None =>
           finding(
             Error,

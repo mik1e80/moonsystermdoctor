@@ -1,15 +1,28 @@
 ///|
 fn valid_hostname(host : String) -> Bool {
-  !host.is_empty() &&
-  host.length() <= 253 &&
-  host
-  .iter()
-  .all(c => {
-    c.is_ascii_alphabetic() ||
-    c.is_ascii_digit() ||
-    c == '.' ||
-    c == '-' ||
-    c == ':'
+  if host.is_empty() || host.length() > 254 {
+    return false
+  }
+  if host.contains(":") {
+    return @socket.Addr::parse("[\{host}]:0").is_ipv6() catch { _ => false }
+  }
+  if host.contains(".") && host.iter().all(c => c == '.' || c.is_ascii_digit()) {
+    return try @socket.Addr::parse("\{host}:0").is_ipv6() == false catch {
+      _ => false
+    }
+  }
+  let name = host[:].strip_suffix(".").unwrap_or(host[:])
+  name.length() <= 253 &&
+  name
+  .split(".")
+  .all(label => {
+    !label.is_empty() &&
+    label.length() <= 63 &&
+    !label.has_prefix("-") &&
+    !label.has_suffix("-") &&
+    label
+    .iter()
+    .all(c => c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '-')
   })
 }
 
@@ -66,10 +79,16 @@ async fn tcp_probe(host : String, port : Int32) -> @doctor.Finding {
       if @async.is_being_cancelled() {
         raise err
       }
+      let reason = match err {
+        @os_error.OSError(_) as error if error.is_ECONNREFUSED() =>
+          "connection_refused"
+        _ => "connection_error"
+      }
       @doctor.finding(
         Failed,
         "tcp_failure",
         "TCP connection failed",
+        evidence=[{ key: "reason", value: reason, sensitive: false, }],
         remediation="Check target service, port and firewall",
       )
     }

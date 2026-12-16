@@ -1,16 +1,46 @@
 # 关键测试
 
-本轮按文件运行关键测试，CI 使用同样的选择方式。
+默认 CI 按文件运行关键测试。完整 Native 测试可手动运行：在 Actions 中打开 Focused diagnostic verification，选择工作分支，启用 `full_native`。完整测试单独显示为 `native-full`。
 
 ```sh
 moon check --target native --deny-warn
 moon fmt --check
-moon test --target native --deny-warn scheduler_test.mbt scheduler_concurrency_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt config_test.mbt report_test.mbt security_test.mbt remediation_test.mbt
-moon test --target native --deny-warn native/filesystem_test.mbt native/writable_test.mbt native/toolchain_test.mbt native/network_test.mbt native/resources_test.mbt native/boundary_test.mbt native/environment_wbtest.mbt cli/options_test.mbt
+moon test --target native --deny-warn scheduler_test.mbt scheduler_concurrency_test.mbt environment_test.mbt config_test.mbt configuration_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt report_test.mbt security_test.mbt remediation_test.mbt version_test.mbt
+moon test --target native --deny-warn native/filesystem_test.mbt native/writable_test.mbt native/toolchain_test.mbt native/toolchain_wbtest.mbt native/network_test.mbt native/resources_test.mbt native/boundary_test.mbt native/environment_wbtest.mbt cli/options_test.mbt
 moon build --target native --deny-warn cmd/doctor
 moon run scripts/verify_cli.mbtx
 ```
 
-调度验证覆盖依赖环、错误隔离和超时。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。CLI 脚本检查九个场景，验证退出码 0/1/2、JSON 可解析性和失败后独立规则继续执行，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
+调度验证覆盖依赖环、错误隔离、超时、并发槽位复用和 4,096 条规则的依赖链。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。CLI 脚本验证退出码 0/1/2、JSON 和未完成运行判定，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
 
-JS 与 Wasm GC 各运行 `version_test.mbt` 和 `report_test.mbt`，用于验证可移植逻辑。平台结论和 CI 记录见 [兼容性](compatibility.md)。
+JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照相关的六个测试文件，具体执行范围由各后端支持的测试类型决定。平台结论和 CI 记录见 [兼容性](compatibility.md)。
+
+## 功能验收对照
+
+| 检查范围 | 关键验证入口 | 验收依据 |
+|---|---|---|
+| JSON 规则、扩展规则、profile 和类别 | `config_test.mbt`、`examples/custom_rule` | 自动包含多级前置项，拒绝失效选择，外部回调可运行 |
+| 依赖图、优先级、并发与隔离 | `scheduler_test.mbt`、`scheduler_concurrency_test.mbt` | 拒绝环与缺失前置，验证运行中就绪优先级、超时、取消、错误隔离和计划顺序 |
+| 环境与工具 | `environment_test.mbt`、`native/toolchain_test.mbt`、`native/toolchain_wbtest.mbt` | 查看 OS 和架构，按平台匹配环境变量与 PATH，拒绝非白名单工具，实际调用固定版本命令 |
+| 依赖版本及来源 | `dependency_snapshot_test.mbt`、`version_test.mbt`、`examples/inventory.json` | 校验版本、来源、直接依赖、过期快照、来源缺失和同名环境变量 |
+| 文件与配置 | `native/filesystem_test.mbt`、`native/writable_test.mbt`、`configuration_test.mbt`、`config_constraints_test.mbt` | 检查路径类型、权限、读取上限和 JSON 约束，预检写权限不创建或改写受检文件 |
+| 宿主计数与网络 | `native/resources_test.mbt`、`native/network_test.mbt` | 读取 CPU、内存、目录空间和 PID，DNS 和 TCP 默认跳过，授权后只测试本机 |
+| 诊断和 CI | `report_test.mbt`、`security_test.mbt`、`remediation_test.mbt`、`scripts/verify_cli.mbtx` | 三种报告提供诊断码、建议和证据。验证脱敏、退出码 0/1/2、执行错误优先级和未完成运行 |
+| 平台替换 | `examples/basic`、`security_test.mbt` | Mock 不执行宿主操作，缺少探测能力时明确返回 Unsupported |
+
+## 0.1.2-rc.1 本地验证
+
+| 验证 | 结果 |
+|---|---|
+| Windows Native 定向套件 | 36 项核心检查与 6 项宿主和 CLI 检查通过 |
+| JS 定向套件 | 22 项通过 |
+| Wasm GC 定向套件 | 17 项通过 |
+| Windows CLI | 15 个场景通过，含 `--require-complete`、来源错误、环境隔离和三种报告 |
+| 库调用 | Mock 示例和自定义规则示例运行通过 |
+| 依赖快照 | 本机 `moon tree --json` 实际导出后，直接依赖 moonbitlang/async 的版本和 registry 来源检查通过 |
+
+本地验证使用编译器 `0.10.17+d971670cd`，未运行全量测试。表中 6 项来自文件、有界读取、写权限、工具链、网络、资源和 CLI 参数相关测试文件。上面的 CI 命令额外覆盖平台边界和内部解析。候选版未发布到 Mooncakes，Linux 和 macOS 的结论以候选提交对应的 CI 为准。
+
+此前候选构建已完成打包、Native 发布构建和本地工作区的独立消费者验证。该记录不代表新提交已发布或经过注册表安装验证。
+
+Native 加固定向验证使用 `moon build --target native cmd/doctor` 和 `moon build --target native internal/probe_fixture` 构建两个程序，再运行 `moon run scripts/verify_native_hardening.mbtx`。脚本在临时目录验证探测工具正常退出、单条超时、总预算耗尽和输出超限时派生进程终止，检查报告完整性和 `--require-complete` 退出码，并在 Windows 验证 junction、ACL 和长路径。

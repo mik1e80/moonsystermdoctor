@@ -6,7 +6,17 @@ pub fn dependency_rule(
   name : String,
   constraint : String,
 ) -> Rule raise DoctorError {
-  if name.is_empty() || name.length() > 256 {
+  observed_dependency_rule(id, name, constraint, None)
+}
+
+///|
+fn observed_dependency_rule(
+  id : String,
+  name : String,
+  constraint : String,
+  source : String?,
+) -> Rule raise DoctorError {
+  if name.trim().is_empty() || name.length() > 256 {
     raise DoctorError("invalid dependency name")
   }
   let requirement = Requirement::parse(constraint)
@@ -28,6 +38,15 @@ pub fn dependency_rule(
           remediation="Inspect the package manager's dependency inventory",
         )
       Some(text) => {
+        if source is Some(expected) &&
+          ctx.facts.get("dependency_source." + name) != Some(expected) {
+          return finding(
+            Failed,
+            "dependency_source",
+            "Dependency source is missing or differs from the expected source",
+            remediation="Check the declared source against the inventory or Moon tree snapshot",
+          )
+        }
         let version = Version::parse(text) catch {
           _ =>
             return finding(
@@ -36,17 +55,27 @@ pub fn dependency_rule(
               "Observed dependency version is not valid SemVer",
             )
         }
+        // Build metadata does not affect precedence and may contain private identifiers.
+        let observed = text
+          .split_once("+")
+          .map(parts => parts.0.to_owned())
+          .unwrap_or(text)
+        let evidence : Array[Evidence] = [
+          { key: "observed_version", value: observed, sensitive: false, },
+        ]
         if requirement.accepts(version) {
           finding(
             Passed,
             "dependency_satisfied",
             "Observed dependency satisfies its requirement",
+            evidence~,
           )
         } else {
           finding(
             Failed,
             "dependency_mismatch",
             "Observed dependency version is outside the requirement",
+            evidence~,
             remediation="Use the package manager to reconcile the installed version",
           )
         }

@@ -2,8 +2,8 @@ import {
   "mik1e80/moonsystemdoctor" @doctor,
   "moonbitlang/async",
   "moonbitlang/async/fs",
-  "moonbitlang/async/process",
   "moonbitlang/async/socket",
+  "moonbitlang/async/os_error",
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/utf8",
 }
@@ -16,5 +16,5 @@ import {
 } for "test"
 
 options(
-  "native-stub": [ "system.c" ],
+  "native-stub": [ "system.c", "rooted_read.c", "version_process.c" ],
 )

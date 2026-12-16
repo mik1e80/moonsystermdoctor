@@ -22,6 +22,8 @@ async fn main {
       severity=Low,
     ),
   )
-  let results = registry.run(@doctor.context(facts={ "PROJECT_MODE": "ci" }))
+  let results = @async.with_timeout(5000, () => {
+    registry.run(@doctor.context(facts={ "PROJECT_MODE": "ci" }))
+  })
   println(@doctor.render_report(results, "markdown"))
 }

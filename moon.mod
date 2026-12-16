@@ -1,6 +1,6 @@
 name = "mik1e80/moonsystemdoctor"
 
-version = "0.1.1"
+version = "0.1.2-rc.1"
 
 readme = "README.md"
 
@@ -14,4 +14,5 @@ preferred_target = "native"
 
 import {
   "moonbitlang/async@0.22.5",
+  "moonbitlang/x@0.5.7",
 }

@@ -1,10 +1,11 @@
 ///|
 test "CLI parses selections and rejects ambiguous input" {
   let options = @cli.parse([
-    "check", "--profile", "ci", "--format", "json", "--strict",
+    "check", "--profile", "ci", "--format", "json", "--strict", "--require-complete",
   ])
   assert_eq(options.format, "json")
   assert_true(options.strict)
+  assert_true(options.require_complete)
   for
     args in [
       ["check", "--format", "json", "--format", "text"],

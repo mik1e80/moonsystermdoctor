@@ -1,0 +1,50 @@
+----
+import {
+  "moonbitlang/async@0.22.5",
+  "moonbitlang/async@0.22.5/fs",
+  "moonbitlang/async@0.22.5/process",
+  "moonbitlang/core/json",
+}
+----
+
+async fn main {
+  let exe = @fs.realpath("_build/native/release/build/cmd/doctor/doctor.exe")
+  let root = @fs.tmpdir(prefix="msd-quality-")
+  defer @fs.rmdir(root, recursive=true)
+  let path_config =
+    #|{"schema_version":1,"rules":[{"id":"first","type":"path","directory":"/required"},{"id":"second","type":"platform","dependencies":["first"]}]}
+  let invalid =
+    #|{"schema_version":1,"rules":[{"id":"field","type":"configuration","path":"input.json","fields":[{"path":["n"],"type":"number","required":false,"allowed":["one"]}]}]}
+  let typo =
+    #|{"schema_version":1,"rules":[{"id":"cpu","type":"resource","metric":"cpu_counts","minimum":1}]}
+  let sep = if @async.platform is Windows { ";" } else { ":" }
+  for strict in [false,true] {
+    let args = ["check","--root",root,"--config","rules.json","--format","json"]
+    if strict { args.push("--strict") }
+    @fs.write_file(root+"/rules.json",path_config)
+    for path in ["",sep+"/bin","/bin"+sep+sep+"/opt","/bin"+sep,"/required"+sep] {
+      let present = path.has_prefix("/required")
+      for jobs in ["1","4","32"] {
+        let (rc,out,_) = @async.with_timeout(10000, () => @process.collect_output(exe,args+["--jobs",jobs],extra_env={"PATH":path},no_console_window=true))
+        let expected = if present { "path_empty_entry" } else { "path_missing" }
+        let next = if present { "platform_identity" } else { "dependency_blocked" }
+        guard rc == (if present && !strict { 0 } else { 1 }) &&
+          @json.parse(out.text()) is Object(report) &&
+          report.get("results") is Some(Array([Object(a),Object(b)])) &&
+          a.get("code") == Some(Json::string(expected)) &&
+          b.get("code") == Some(Json::string(next)) else {
+          fail("PATH case failed: strict=\{strict} jobs=\{jobs} path=\{path} exit=\{rc} \{out.text()}")
+        }
+      }
+    }
+    for input in ["{}", "{\"n\":1}"] {
+      @fs.write_file(root+"/input.json",input)
+      for (config,rc) in [(invalid,2),(invalid.replace(old=",\"allowed\":[\"one\"]",new=""),0),(typo,2)] {
+        @fs.write_file(root+"/rules.json",config)
+        let (actual,_,_) = @process.collect_output(exe,args,no_console_window=true)
+        if actual != rc { fail("configuration expected \{rc}, got \{actual}") }
+      }
+    }
+  }
+  println("Release CLI: 30 PATH and 12 configuration cases passed")
+}

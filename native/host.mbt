@@ -3,10 +3,20 @@
 pub struct Host {
   root : String
   snapshot : Map[String, String]
+  priv trusted_tool_dirs : Array[String]
 }
 
 ///|
 pub async fn Host::new(root : String) -> Host {
+  Host::with_trusted_tools(root, [])
+}
+
+///|
+/// When nonempty, these absolute directories replace PATH for version probes.
+pub async fn Host::with_trusted_tools(
+  root : String,
+  trusted_tool_dirs : Array[String],
+) -> Host {
   let root = @fs.realpath(root)
   if @fs.kind(root) != Directory {
     raise @doctor.DoctorError("diagnostic root must be a directory")
@@ -29,7 +39,18 @@ pub async fn Host::new(root : String) -> Host {
     4 => "arm"
     _ => "unknown"
   }
-  { root, snapshot: facts, }
+  let trusted = []
+  for directory in trusted_tool_dirs {
+    if !absolute_tool_directory(directory, @async.platform is Windows) {
+      raise @doctor.DoctorError("trusted tool directory must be absolute")
+    }
+    let canonical = @fs.realpath(directory)
+    if @fs.kind(canonical) != Directory {
+      raise @doctor.DoctorError("trusted tool path must be a directory")
+    }
+    trusted.push(canonical)
+  }
+  { root, snapshot: facts, trusted_tool_dirs: trusted, }
 }
 
 ///|
@@ -51,11 +72,33 @@ fn within_root(root : String, target : String) -> Bool {
   let root = root.replace_all(old="\\", new="/").trim_end(chars="/").to_owned()
   let target = target.replace_all(old="\\", new="/")
   let (root, target) = if @async.platform is Windows {
-    (root.to_lower(), target.to_lower())
+    (windows_path_key(root), windows_path_key(target))
   } else {
     (root, target)
   }
   target == root || target.has_prefix(root + "/")
+}
+
+///|
+fn windows_path_key(path : String) -> String {
+  let lower = path.to_lower()
+  if lower[:].strip_prefix("//?/unc/") is Some(unc) {
+    "//" + unc.to_owned()
+  } else {
+    lower[:].strip_prefix("//?/").unwrap_or(lower[:]).to_owned()
+  }
+}
+
+///|
+fn windows_extended_path(path : String) -> String {
+  let path = path.replace_all(old="/", new="\\")
+  if path.has_prefix("\\\\?\\") {
+    path
+  } else if path.has_prefix("\\\\") {
+    "\\\\?\\UNC\\" + path[2:].to_owned()
+  } else {
+    "\\\\?\\" + path
+  }
 }
 
 ///|
@@ -64,9 +107,26 @@ async fn Host::resolve(self : Host, relative : String) -> String? {
     raise @doctor.DoctorError("unsafe relative path")
   }
   let normalized = relative.replace_all(old="\\", new="/")
-  let mut current = self.root
+  let windows = @async.platform is Windows
+  let mut current = if windows {
+    windows_extended_path(self.root)
+  } else {
+    self.root
+  }
+  let separator = if windows { "\\" } else { "/" }
   for part in normalized.split("/") {
-    current += "/" + part.to_owned()
+    if !current.has_suffix(separator) {
+      current += separator
+    }
+    current += part.to_owned()
+    if windows {
+      match windows_path_state(@utf8.encode(current)) {
+        -1 => return None
+        -2 => raise @doctor.DoctorError("path attributes could not be read")
+        2 => raise @doctor.DoctorError("reparse points are not allowed")
+        _ => continue
+      }
+    }
     let observed = Ok(@fs.kind(current, follow_symlink=false)) catch {
       err => Err(err)
     }
@@ -89,7 +149,8 @@ async fn Host::resolve(self : Host, relative : String) -> String? {
       raise @doctor.DoctorError("special files are not allowed")
     }
   }
-  let real = @fs.realpath(current)
+  let observed = @fs.realpath(current)
+  let real = if windows { windows_extended_path(observed) } else { observed }
   if !within_root(self.root, real) {
     raise @doctor.DoctorError("path escapes diagnostic root")
   }
@@ -105,28 +166,47 @@ pub async fn Host::read(
   if limit < 1 || limit > 1048576 {
     raise @doctor.DoctorError("invalid file size limit")
   }
-  let path = self
-    .resolve(relative)
-    .unwrap_or_else(() => raise @doctor.DoctorError("file is missing"))
-  if @fs.kind(path) != Regular {
-    raise @doctor.DoctorError("only regular files may be read")
+  if !@doctor.safe_relative(relative) {
+    raise @doctor.DoctorError("unsafe relative path")
   }
-  let file = @fs.open(path, mode=ReadOnly)
-  defer file.close()
+  // Retain the adapter's early policy checks. The native open enforces the
+  // read boundary independently of these checks and reads the opened object.
+  self
+  .resolve(relative)
+  .unwrap_or_else(() => raise @doctor.DoctorError("file is missing"))
+  |> ignore
   let buffer : FixedArray[Byte] = FixedArray::make(limit + 1, b'\x00')
-  let mut used = 0
-  while used < buffer.length() {
-    let count = file.read(buffer, offset=used, max_len=buffer.length() - used)
-    if count == 0 {
-      break
-    }
-    used += count
+  let used = read_rooted_file(
+    @utf8.encode(self.root),
+    @utf8.encode(relative.replace_all(old="\\", new="/")),
+    buffer,
+    buffer.length(),
+  )
+  if used < 0 {
+    raise @doctor.DoctorError("file could not be safely opened or read")
   }
   if used > limit {
     raise @doctor.DoctorError("file exceeds size limit")
   }
   @utf8.decode(Bytes::makei(used, i => buffer[i]))
 }
+
+///|
+#borrow(root, relative, buffer)
+extern "c" fn read_rooted_file(
+  root : Bytes,
+  relative : Bytes,
+  buffer : FixedArray[Byte],
+  capacity : Int32,
+) -> Int32 = "msd_read_rooted_file"
+
+///|
+#borrow(path)
+extern "c" fn windows_path_state(path : Bytes) -> Int32 = "msd_windows_path_state"
+
+///|
+#borrow(path)
+extern "c" fn windows_path_access(path : Bytes, mode : Int32) -> Bool = "msd_windows_path_access"
 
 ///|
 async fn Host::file_probe(
@@ -161,10 +241,16 @@ async fn Host::file_probe(
     Some(path) => path
   }
   if expected is Some(expected) {
-    let observed = @fs.kind(path, follow_symlink=false)
-    let matches = match (expected, observed) {
-      (RegularFile, Regular) | (Directory, Directory) => true
-      _ => false
+    let matches = if @async.platform is Windows {
+      match (expected, windows_path_state(@utf8.encode(path))) {
+        (RegularFile, 0) | (Directory, 1) => true
+        _ => false
+      }
+    } else {
+      match (expected, @fs.kind(path, follow_symlink=false)) {
+        (RegularFile, Regular) | (Directory, Directory) => true
+        _ => false
+      }
     }
     if !matches {
       return @doctor.finding(
@@ -177,6 +263,12 @@ async fn Host::file_probe(
   }
   let allowed = match access {
     Exists => true
+    Read if @async.platform is Windows =>
+      windows_path_access(@utf8.encode(path), 0)
+    Write if @async.platform is Windows =>
+      windows_path_access(@utf8.encode(path), 1)
+    Execute if @async.platform is Windows =>
+      @fs.can_execute(path) && windows_path_access(@utf8.encode(path), 2)
     Read => @fs.can_read(path)
     Write => @fs.can_write(path)
     Execute => @fs.can_execute(path)

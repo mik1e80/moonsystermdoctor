@@ -1,5 +1,13 @@
 name: Build release candidates
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/package_cli.mbtx'
+      - 'scripts/verify_quality.mbtx'
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 permissions:
   contents: read
 jobs:
@@ -11,17 +19,54 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: hustcer/setup-moonbit@v1.26
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
           version: '0.10.17+d971670cd'
           core-version: '0.10.17+d971670cd'
       - run: moon update
       - run: moon build --target native --release --deny-warn cmd/doctor
-      - name: Verify release binary
-        run: ./_build/native/release/build/cmd/doctor/doctor.exe version
-      - uses: actions/upload-artifact@v4
+      - run: moon run scripts/verify_quality.mbtx
+      - run: moon run scripts/package_cli.mbtx
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moon-system-doctor-${{ matrix.os }}
-          path: _build/native/release/build/cmd/doctor/doctor.exe
+          path: |
+            _build/doctor.tar.gz
+            _build/doctor.tar.gz.sha256
           if-no-files-found: error
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: moon-system-doctor-${{ matrix.os }}
+      - name: Check the downloaded package without a checkout or MoonBit setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          check=(sha256sum -c)
+          if [[ "$RUNNER_OS" == macOS ]]; then check=(shasum -a 256 -c); fi
+          "${check[@]}" doctor.tar.gz.sha256
+          tar -xzf doctor.tar.gz
+          "${check[@]}" SHA256SUMS
+          test -s LICENSE && test -s THIRD_PARTY_NOTICES.md || exit 1
+          grep -Fx "source=$SOURCE_SHA" BUILD.txt
+          grep -Fx "platform=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" BUILD.txt
+          grep -F 'compiler=v0.10.17+d971670cd ' BUILD.txt
+          version=$(./doctor.exe version | tr -d '\r')
+          grep -Fx "version=$version" BUILD.txt
+          ./doctor.exe rules list | grep -F 'toolchain.moon'
+          echo '{"schema_version":1,"rules":[{"id":"host","type":"platform"}]}' > smoke.json
+          ./doctor.exe check --config smoke.json --require-complete --format json > report.json
+          grep -F '"platform_identity"' report.json

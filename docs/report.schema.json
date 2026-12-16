@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MoonSystemDoctor report v1",
+  "type": "object",
+  "required": ["schema_version", "metadata", "summary", "results"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "completed": { "type": "boolean" },
+    "termination_reason": {
+      "enum": ["completed", "cancelled", "budget_exhausted", "rule_timeout", "execution_error", "no_checks", "checks_not_executed"]
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["started_at_unix_ms", "tool_version", "os", "backend"],
+      "properties": {
+        "started_at_unix_ms": { "$ref": "#/$defs/count" },
+        "tool_version": { "type": "string" },
+        "os": { "type": "string" },
+        "backend": { "type": "string" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "warning", "failed", "skipped", "unsupported", "errors"],
+      "properties": {
+        "total": { "$ref": "#/$defs/count" },
+        "passed": { "$ref": "#/$defs/count" },
+        "warning": { "$ref": "#/$defs/count" },
+        "failed": { "$ref": "#/$defs/count" },
+        "skipped": { "$ref": "#/$defs/count" },
+        "unsupported": { "$ref": "#/$defs/count" },
+        "errors": { "$ref": "#/$defs/count" },
+        "completed_checks": { "$ref": "#/$defs/count" },
+        "incomplete_checks": { "$ref": "#/$defs/count" },
+        "interrupted_checks": { "$ref": "#/$defs/count" }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "category", "status", "severity", "code", "message", "evidence", "remediation", "duration_ms"],
+        "properties": {
+          "rule_id": { "type": "string" },
+          "category": { "type": "string" },
+          "status": { "enum": ["passed", "warning", "failed", "skipped", "unsupported", "error"] },
+          "severity": { "enum": ["info", "low", "medium", "high", "critical"] },
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["key", "value"],
+              "properties": {
+                "key": { "type": "string" },
+                "value": { "type": "string" }
+              }
+            }
+          },
+          "remediation": { "type": "string" },
+          "duration_ms": { "$ref": "#/$defs/count" }
+        }
+      }
+    }
+  },
+  "$defs": { "count": { "type": "integer", "minimum": 0 } }
+}
