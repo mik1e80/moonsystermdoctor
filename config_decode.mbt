@@ -319,6 +319,14 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
         _ => raise DoctorError("resource minimum must be an integer")
       }
       let metric = text_field(map, "metric")
+      match metric {
+        "cpu_count"
+        | "memory_total_bytes"
+        | "memory_available_bytes"
+        | "disk_available_bytes"
+        | "process_id" => ()
+        _ => raise DoctorError("unknown resource metric")
+      }
       let probe = match map.get("path") {
         None => Resource(metric, minimum)
         Some(value) => {

@@ -73,3 +73,60 @@ async test "Windows variable queries and conditions follow the same case rules" 
     assert_eq(condition.evaluate(facts), os == "windows")
   }
 }
+
+///|
+async test "missing PATH blocks callbacks while warnings still release them" {
+  for
+    path in [
+      ":/bin", "/bin::/opt", "/bin:", "", "/bin", "/target:", "/target:/target",
+    ] {
+    let missing = !path.contains("/target")
+    for jobs in [1, 4, 32] {
+      let registry = @moonsystemdoctor.Registry::new()
+      let mut calls = 0
+      registry.register(@moonsystemdoctor.path_rule("path", "/target"))
+      registry.register(
+        @moonsystemdoctor.rule(
+          "next",
+          "demo",
+          _ => {
+            calls += 1
+            @moonsystemdoctor.finding(Passed, "ran", "ran")
+          },
+          dependencies=["path"],
+        ),
+      )
+      let results = registry.run(
+        @moonsystemdoctor.context(facts={ "PATH": path }),
+        jobs~,
+      )
+      let first = results[0].finding
+      assert_eq(
+        first.status.label(),
+        if missing {
+          "failed"
+        } else {
+          "warning"
+        },
+      )
+      if missing {
+        assert_eq(first.code, "path_missing")
+        if path != "/bin" {
+          assert_eq(first.evidence[0].value, "path_empty_entry")
+        }
+      }
+      assert_eq(calls, if missing { 0 } else { 1 })
+      assert_eq(
+        results[1].finding.code,
+        if missing {
+          "dependency_blocked"
+        } else {
+          "ran"
+        },
+      )
+      let summary = @moonsystemdoctor.summarize(results)
+      assert_eq(summary.exit_code(), if missing { 1 } else { 0 })
+      assert_eq(summary.exit_code(strict=true), 1)
+    }
+  }
+}

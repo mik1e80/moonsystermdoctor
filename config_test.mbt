@@ -98,3 +98,26 @@ test "TCP configuration requires an integer port in range" {
     assert_eq(config.selection(), ["tcp"])
   }
 }
+
+///|
+async test "unknown resource names are invalid but missing capabilities are unsupported" {
+  let mock = @moonsystemdoctor.MockPlatform::new()
+  let input =
+    #|{"schema_version":1,"rules":[{"id":"cpu","type":"resource","metric":"cpu_counts","minimum":1}]}
+  assert_true(
+    try {
+      @moonsystemdoctor.Configuration::parse(input, mock) |> ignore
+      false
+    } catch {
+      _ => true
+    },
+  )
+  let config = @moonsystemdoctor.Configuration::parse(
+    input.replace(old="cpu_counts", new="cpu_count"),
+    mock,
+  )
+  assert_eq(
+    config.registry.run(config.context(mock))[0].finding.status.label(),
+    "unsupported",
+  )
+}

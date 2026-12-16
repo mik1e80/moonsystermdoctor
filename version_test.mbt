@@ -99,3 +99,28 @@ test "caret and tilde ranges handle the maximum component without overflow" {
     )
   }
 }
+
+///|
+async test "conflicts, mismatches and explicit prereleases have distinct outcomes" {
+  for
+    (constraint, version, expected) in [
+      (">1.0.0 <1.0.1", "1.0.0", "dependency_conflict"),
+      ("<0.0.0", "0.0.0", "dependency_conflict"),
+      (">1.0.0 <1.0.1-rc.2", "1.0.1-rc.1", "dependency_satisfied"),
+      ("^1.0.0", "2.0.0", "dependency_mismatch"),
+    ] {
+    let rule = @moonsystemdoctor.dependency_rule("dep", "lib", constraint)
+    let result = (rule.execute)(
+      @moonsystemdoctor.context(facts={ "dependency.lib": version }),
+    )
+    assert_eq(result.code, expected)
+  }
+  for constraint in ["*", ">=0.10.7", ">=1.0.0-rc1"] {
+    assert_eq(
+      @moonsystemdoctor.Requirement::parse(constraint).accepts(
+        @moonsystemdoctor.Version::parse("1.0.0-rc1+3c0520448"),
+      ),
+      constraint == ">=1.0.0-rc1",
+    )
+  }
+}

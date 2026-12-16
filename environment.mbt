@@ -79,15 +79,25 @@ pub fn inspect_path(
   }
   let normalized = entries.map(normalize)
   let wanted = normalize(required)
+  let empty = normalized.iter().any(v => v.trim().is_empty())
   if wanted.trim().is_empty() || !normalized.contains(wanted) {
     return finding(
       Failed,
       "path_missing",
       "Required directory is not a PATH entry",
-      remediation="Add the required directory to PATH",
+      evidence=if empty {
+        [{ key: "warning", value: "path_empty_entry", sensitive: false, }]
+      } else {
+        []
+      },
+      remediation=if empty {
+        "Add the required directory to PATH and remove empty entries"
+      } else {
+        "Add the required directory to PATH"
+      },
     )
   }
-  if normalized.iter().any(v => v.trim().is_empty()) {
+  if empty {
     return finding(
       Warning,
       "path_empty_entry",
