@@ -48,7 +48,7 @@ moon run cmd/doctor -- check --config examples/doctor.json --profile development
 moon run cmd/doctor -- check --config examples/failure.json
 ```
 
-最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 与 `examples/inventory.json` 中的依赖均为演示数据。带来源的清单对象需要本分支的候选版，0.1.1 可使用版本字符串或通过已有的 Moon 快照检查来源。
+最后一条命令有意返回 1，演示缺失文件、依赖阻塞和独立规则继续执行。`examples/doctor.json` 与 `examples/inventory.json` 中的依赖均为演示数据。带来源的清单对象从 0.1.2 开始支持。
 
 ## 构建独立 CLI
 
@@ -66,7 +66,7 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-独立项目可以使用已发布的 0.1.1。下面的最小示例与仓库的 `examples/basic` 使用相同的包别名和直接依赖。当前开发分支为 0.1.2-rc.1，候选版改动尚未包含在 0.1.1 中。
+下面的最小示例使用 0.1.2，与仓库的 `examples/basic` 使用相同的包别名和直接依赖。
 
 在新目录建立 `moon.mod`。
 
@@ -76,7 +76,7 @@ version = "0.1.0"
 preferred_target = "native"
 
 import {
-  "mik1e80/moonsystemdoctor@0.1.1",
+  "mik1e80/moonsystemdoctor@0.1.2",
   "moonbitlang/async@0.22.5",
 }
 ```
