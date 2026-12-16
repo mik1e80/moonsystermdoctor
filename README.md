@@ -66,10 +66,51 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-在另一个 MoonBit 项目中安装 0.1.1：
+独立项目可以使用已发布的 0.1.1。下面的最小示例与仓库的 `examples/basic` 使用相同的包别名和直接依赖。当前开发分支为 0.1.2-rc.1，候选版改动尚未包含在 0.1.1 中。
+
+在新目录建立 `moon.mod`。
+
+```moonbit
+name = "example/doctor_client"
+version = "0.1.0"
+preferred_target = "native"
+
+import {
+  "mik1e80/moonsystemdoctor@0.1.1",
+  "moonbitlang/async@0.22.5",
+}
+```
+
+在同一目录建立 `moon.pkg`。
+
+```moonbit
+import {
+  "mik1e80/moonsystemdoctor" @doctor,
+  "moonbitlang/async",
+}
+
+pkgtype(kind: "executable")
+```
+
+将以下内容保存为 `main.mbt`。也可以直接复制 [basic 示例](examples/basic/main.mbt)。
+
+```moonbit
+///|
+async fn main {
+  let registry = @doctor.Registry::new()
+  registry.register(@doctor.environment_rule("mode", "MODE", expected="ci"))
+  let results = @async.with_timeout(5000, () => {
+    registry.run(@doctor.context(facts={ "MODE": "ci" }))
+  })
+  println(@doctor.render_report(results, "text"))
+}
+```
+
+在该目录运行下列命令。最小示例使用模拟数据，应输出 `env_present` 和 `passed=1`。
 
 ```sh
-moon add mik1e80/moonsystemdoctor@0.1.1
+moon update
+moon run --target native .
 ```
 
 在 `moon.pkg` 中导入 `mik1e80/moonsystemdoctor` 即可使用诊断 API。需要真实宿主探测时，另外导入 `mik1e80/moonsystemdoctor/native`，并使用 Native 后端。
@@ -81,6 +122,12 @@ moon run examples/custom_rule
 ```
 
 公开 API 由根目录及各包的 `pkg.generated.mbti` 描述。宿主集成可实现 `Platform` Trait，或使用 `MockPlatform` 构造可重复故障环境。
+
+## 预发布版本与候选包
+
+版本约束默认排除预发布版。以 `moonc 1.0.0-rc1` 为例，`*` 和 `>=0.10.7` 会得到 `tool_version`。允许该预发布系列时可使用 `>=1.0.0-rc1`，约束只为显式提及的主、次、补丁版本组合开放预发布匹配。`tool_missing` 表示未找到工具。用于构建 Doctor 的编译器版本和运行时从 PATH 探测到的版本可能不同。
+
+[候选包工作流](.github/workflows/release.yml) 按平台生成 `doctor.tar.gz` 和 `doctor.tar.gz.sha256`。下载对应平台产物后，先核对压缩包摘要，再解压检查内部文件及构建来源。详见[发布与校验步骤](docs/releasing.md)。
 
 ## 验证与文档
 
