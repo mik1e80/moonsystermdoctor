@@ -7,7 +7,20 @@ pub(all) enum Status {
   Skipped
   Unsupported
   Error
-} derive(Eq)
+}
+
+///|
+pub impl Eq for Status with fn equal(self, other) {
+  match (self, other) {
+    (Passed, Passed)
+    | (Warning, Warning)
+    | (Failed, Failed)
+    | (Skipped, Skipped)
+    | (Unsupported, Unsupported)
+    | (Error, Error) => true
+    _ => false
+  }
+}
 
 ///|
 pub extend Status with Eq::{equal, not_equal}

@@ -96,11 +96,7 @@ pub fn validate_configuration(text : String, fields : Array[Field]) -> Finding {
   if fields.length() > 256 {
     return finding(Error, "config_limit", "Too many field constraints")
   }
-  let value = @json.parse(
-    text,
-    max_nesting_depth=32,
-    reject_duplicate_keys=true,
-  ) catch {
+  let value = @json.parse(text, reject_duplicate_keys=true) catch {
     err =>
       return finding(
         Failed,

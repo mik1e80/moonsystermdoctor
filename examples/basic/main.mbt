@@ -27,6 +27,8 @@ async fn main {
       File("moon.mod", Read),
     ),
   )
-  let result = registry.run(@doctor.context(facts=platform.facts()))
+  let result = @async.with_timeout(5000, () => {
+    registry.run(@doctor.context(facts=platform.facts()))
+  })
   println(@doctor.render_report(result, "text"))
 }

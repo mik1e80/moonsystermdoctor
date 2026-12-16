@@ -73,7 +73,10 @@ async fn main {
       )
       2
     }
-    _ => {
+    err => {
+      if @async.is_being_cancelled() {
+        raise err
+      }
       @stdio.stderr.write(
         "doctor: host operation failed; check root, permissions and platform capabilities\n",
       )
