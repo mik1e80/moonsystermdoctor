@@ -1,0 +1,71 @@
+----
+import {
+  "moonbitlang/async@0.22.5",
+  "moonbitlang/async@0.22.5/fs",
+  "moonbitlang/async@0.22.5/process",
+  "moonbitlang/core/env",
+  "moonbitlang/x@0.5.7/crypto",
+}
+----
+
+async fn command(name : String, args : Array[String]) -> String {
+  let (rc, out, err) = @async.with_timeout(30000, () =>
+    @process.collect_output(name, args, no_console_window=true))
+  if rc != 0 { fail("\{name} failed: \{err.text()}") }
+  out.text().trim().to_owned()
+}
+
+async fn digest(path : String) -> String {
+  @crypto.bytes_to_hex_string(@crypto.sha256(@fs.read_file(path).binary()))
+}
+
+async fn main {
+  let sha = command("git", ["rev-parse", "HEAD"])
+  if @env.get_env_var("SOURCE_SHA").unwrap_or(sha) != sha ||
+    !command("git", ["status", "--porcelain", "--untracked-files=no"]).is_empty() {
+    fail("Expected a clean checkout at the requested commit")
+  }
+  let compiler = command("moonc", ["-v"])
+  if !compiler.has_prefix("v0.10.17+d971670cd ") { fail("Unexpected compiler") }
+  let moon = command("moon", ["version"])
+  let platform = match @async.platform { Linux => "linux"; Windows => "windows"; MacOS => "macos" }
+  let stage = "_build/cli-stage"
+  let archive = "_build/doctor.tar.gz"
+  let binary = "_build/native/release/build/cmd/doctor/doctor.exe"
+  let version = command(binary, ["version"])
+  guard version[:].strip_prefix("MoonSystemDoctor ") is Some(number) &&
+    @fs.read_file("moon.mod").text().split("\n").any(line => line.trim() == "version = \"\{number}\"") else {
+    fail("CLI version does not match moon.mod")
+  }
+  @fs.mkdir(stage, recursive=true, allow_exist=true)
+  for file in ["LICENSE","THIRD_PARTY_NOTICES.md"] {
+    let contents = @fs.read_file(file)
+    if contents.binary().is_empty() { fail("Missing notice: \{file}") }
+    @fs.write_file(stage+"/"+file, contents)
+  }
+  @fs.write_file(stage+"/doctor.exe", @fs.read_file(binary))
+  if !(@async.platform is Windows) { @fs.chmod(stage+"/doctor.exe", 493) }
+  let build = "source=\{sha}\nplatform=\{platform}\nversion=\{version}\ncompiler=\{compiler}\nmoon=\{moon}\n"
+  @fs.write_file(stage+"/BUILD.txt", build)
+  let files = ["doctor.exe","LICENSE","THIRD_PARTY_NOTICES.md","BUILD.txt"]
+  let mut sums = ""
+  for file in files {
+    sums += digest(stage+"/"+file)+"  "+file+"\n"
+  }
+  @fs.write_file(stage+"/SHA256SUMS", sums)
+  let members = files + ["SHA256SUMS"]
+  command("tar", ["-czf",archive,"-C",stage]+members) |> ignore
+  let dir = @fs.tmpdir(prefix="msd-archive-")
+  defer @fs.rmdir(dir, recursive=true)
+  command("tar", ["-xzf",archive,"-C",dir]) |> ignore
+  for file in members {
+    if digest(dir+"/"+file) != digest(stage+"/"+file) { fail("Archive mismatch: \{file}") }
+  }
+  let exe = dir+"/doctor.exe"
+  if digest(exe) != digest(binary) || command(exe,["version"]) != version ||
+    !command(exe,["rules","list","--root",dir]).contains("toolchain.moon") {
+    fail("Extracted CLI did not match the build")
+  }
+  @fs.write_file(archive+".sha256", digest(archive)+"  doctor.tar.gz\n")
+  println("Verified \{version} for \{platform} at \{sha}")
+}
