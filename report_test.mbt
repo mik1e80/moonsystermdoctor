@@ -160,3 +160,32 @@ test "coverage reports incomplete diagnoses with consistent counts and precedenc
     assert_eq(@moonsystemdoctor.run_completed(results), reason == "completed")
   }
 }
+
+///|
+test "report bounds and identifiers survive secret collisions and excess evidence" {
+  let evidence : Array[@moonsystemdoctor.Evidence] = Array::make(32, {
+    key: "test",
+    value: "ok",
+    sensitive: false,
+  })
+  evidence.push({ key: "passwd", value: "sample_hidden", sensitive: false, })
+  let r : @moonsystemdoctor.DiagnosticResult = {
+    rule_id: "test.host",
+    category: "host",
+    severity: High,
+    duration_ms: -5L,
+    finding: @moonsystemdoctor.finding(
+      Failed,
+      "host_failure",
+      "sample_hidden",
+      evidence~,
+    ),
+  }
+  let output = @moonsystemdoctor.render_report([r], "json", secrets=["host"])
+  assert_false(output.contains("sample_hidden"))
+  assert_true(output.contains("host_failure"))
+  assert_true(output.contains("test.host"))
+  assert_true(output.contains("\"duration_ms\": 0"))
+  assert_eq(@moonsystemdoctor.display_text("abcd", limit=2), "ab")
+  assert_eq(@moonsystemdoctor.display_text("abcd", limit=0), "")
+}
