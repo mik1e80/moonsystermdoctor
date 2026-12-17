@@ -136,6 +136,9 @@ pub fn read_moon_dependency(
     }
     if from == root && text_field(edge, "name") == name {
       let to = int_field(edge, "to", -1, 0, modules.length() - 1)
+      if to == root {
+        raise DoctorError("Moon graph root cannot import itself")
+      }
       if to < 0 {
         raise DoctorError("missing Moon edge target")
       }

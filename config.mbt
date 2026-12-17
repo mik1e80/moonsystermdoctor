@@ -96,8 +96,11 @@ pub fn Configuration::selection(
     }
   }
   let selected = []
+  let seen : Map[String, Bool] = Map([])
   for rule in rules {
-    if category is None || category == Some(rule.category) {
+    if !seen.contains(rule.id) &&
+      (category is None || category == Some(rule.category)) {
+      seen[rule.id] = true
       selected.push(rule.id)
     }
   }
@@ -115,11 +118,12 @@ pub fn Configuration::context(
 ) -> Context {
   // Inventory is explicit. A host variable with a reserved fact name must
   // never stand in for a dependency or for a missing source observation.
-  let facts = platform
-    .facts()
-    .filter((key, _) => {
-      !key.has_prefix("dependency.") && !key.has_prefix("dependency_source.")
-    })
+  let snapshot = platform.facts()
+  let windows = snapshot.get("doctor.os") == Some("windows")
+  let facts = snapshot.filter((key, _) => {
+    let key = if windows { key.to_lower() } else { key }
+    !key.has_prefix("dependency.") && !key.has_prefix("dependency_source.")
+  })
   for key, value in self.inventory {
     facts[key] = value
   }

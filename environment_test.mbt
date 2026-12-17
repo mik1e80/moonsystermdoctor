@@ -130,3 +130,12 @@ async test "missing PATH blocks callbacks while warnings still release them" {
     }
   }
 }
+
+///|
+test "POSIX whitespace is a real path component" {
+  assert_eq(
+    @moonsystemdoctor.inspect_path("/bin: ", "/bin").code,
+    "path_present",
+  )
+  assert_eq(@moonsystemdoctor.inspect_path("/bin: ", " ").code, "path_present")
+}

@@ -10,11 +10,16 @@ fn lookup_fact(facts : Map[String, String], key : String) -> String? {
     if facts.get(upper) is Some(value) {
       return Some(value)
     }
+    let mut found = None
     for name, value in facts {
       if name.to_upper() == upper {
-        return Some(value)
+        if found is Some(previous) && previous != value {
+          return None
+        }
+        found = Some(value)
       }
     }
+    return found
   }
   None
 }
@@ -79,8 +84,15 @@ pub fn inspect_path(
   }
   let normalized = entries.map(normalize)
   let wanted = normalize(required)
-  let empty = normalized.iter().any(v => v.trim().is_empty())
-  if wanted.trim().is_empty() || !normalized.contains(wanted) {
+  fn blank(s : String) -> Bool {
+    if windows {
+      s.trim().is_empty()
+    } else {
+      s.is_empty()
+    }
+  }
+  let empty = normalized.iter().any(blank)
+  if blank(wanted) || !normalized.contains(wanted) {
     return finding(
       Failed,
       "path_missing",
