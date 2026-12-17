@@ -42,6 +42,8 @@ async fn process_checks(executable : String) -> Unit {
   if !(@async.platform is Windows) {
     @fs.chmod(tool, 0o700)
   }
+  let (control, _, _) = @process.collect_output(tool, ["control"], cwd=root, no_console_window=true)
+  if control != 0 || !@fs.exists(root+"/child-survived") { fail("fixture control failed") }
   let config =
     #|{"schema_version":1,"rules":[{"id":"git","type":"tool","tool":"git","timeout_ms":2300}]}
   let folders = [("normal", 0, "tool_ready"), ("timeout", 2, "timeout"),
@@ -162,7 +164,12 @@ async fn windows_checks(executable : String) -> Unit {
   if report_code(long_report) != "file_accessible" {
     fail("the Windows long-path rule did not complete")
   }
-  println("Windows paths: junction, ACL and long Unicode path passed")
+  write_file_rule(config, "诊断.txt")
+  for long_root in [absolute, absolute[4:].to_owned()] {
+    let report = run_doctor(executable, ["check","--root",long_root,"--config","doctor.json","--format","json"],0)
+    if report_code(report) != "file_accessible" { fail("long root failed") }
+  }
+  println("Windows paths: junction, ACL and long Unicode root passed")
 }
 
 async fn main {

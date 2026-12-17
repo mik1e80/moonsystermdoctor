@@ -36,6 +36,7 @@ async fn main {
     ("invalid-profile", ["check", "--profile", "absent"], 2),
   ]
   let evidence : Array[Json] = []
+  @fs.mkdir("_build/schema-checks",recursive=true,allow_exist=true)
   for (name, args, expected) in cases {
     let extra_env : Map[String, String] = if name == "context-isolation" {
       { "dependency.example/absent": "1.2.3" }
@@ -43,8 +44,12 @@ async fn main {
     let (code, stdout, stderr) = @async.with_timeout(15000, () => @process.collect_output(executable, args, extra_env~, no_console_window=true))
     if code != expected { fail("CLI case \{name}: expected \{expected}, observed \{code}; \{stderr.text()}") }
     let output = stdout.text()
+    if name == "list" && !output.trim_end().split("\n").all(line => line.split("\t").count() == 4) {
+      fail("rules list must have four tab-separated columns")
+    }
     if args.contains("json") {
       let report = @json.parse(output)
+      @fs.write_file("_build/schema-checks/"+name+".json",output)
       guard report is Object(fields) && fields.get("metadata") is Some(Object(meta)) && meta.get("backend") is Some(String("native")) && meta.get("started_at_unix_ms") is Some(Number(_, ..)) else {
         fail("CLI case \{name}: missing native run metadata")
       }
