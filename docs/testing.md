@@ -1,6 +1,6 @@
 # 关键测试
 
-默认 CI 按文件运行关键测试。完整 Native 测试可手动运行：在 Actions 中打开 Focused diagnostic verification，选择工作分支，启用 `full_native`。完整测试单独显示为 `native-full`。
+默认 CI 按文件运行关键测试。Windows 作业还使用 Test-Json 对照 docs/report.schema.json 校验 CLI 产生的 JSON。进程测试用原生辅助程序启动子进程，先确认直接运行时父进程退出后子进程仍能写出标记，再验证 Doctor 下该标记没有出现。Windows 还覆盖长路径根目录和受信工具目录。需要完整 Native 测试时，在 Actions 的 Focused diagnostic verification 中手动启用 `full_native`，分别在 Windows 和 Ubuntu 执行。
 
 ```sh
 moon check --target native --deny-warn
