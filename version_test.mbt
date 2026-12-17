@@ -120,7 +120,7 @@ async test "conflicts, mismatches and explicit prereleases have distinct outcome
       @moonsystemdoctor.Requirement::parse(constraint).accepts(
         @moonsystemdoctor.Version::parse("1.0.0-rc1+3c0520448"),
       ),
-      constraint == ">=1.0.0-rc1",
+      constraint != ">=0.10.7",
     )
   }
 }

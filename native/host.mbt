@@ -17,7 +17,7 @@ pub async fn Host::with_trusted_tools(
   root : String,
   trusted_tool_dirs : Array[String],
 ) -> Host {
-  let root = @fs.realpath(root)
+  let root = canonical_host_path(root)
   if @fs.kind(root) != Directory {
     raise @doctor.DoctorError("diagnostic root must be a directory")
   }
@@ -44,7 +44,7 @@ pub async fn Host::with_trusted_tools(
     if !absolute_tool_directory(directory, @async.platform is Windows) {
       raise @doctor.DoctorError("trusted tool directory must be absolute")
     }
-    let canonical = @fs.realpath(directory)
+    let canonical = canonical_host_path(directory)
     if @fs.kind(canonical) != Directory {
       raise @doctor.DoctorError("trusted tool path must be a directory")
     }
@@ -86,6 +86,24 @@ fn windows_path_key(path : String) -> String {
     "//" + unc.to_owned()
   } else {
     lower[:].strip_prefix("//?/").unwrap_or(lower[:]).to_owned()
+  }
+}
+
+///|
+async fn canonical_host_path(path : String) -> String {
+  if !(@async.platform is Windows) {
+    return @fs.realpath(path)
+  }
+  let input = if absolute_tool_directory(path, true) && path.length() >= 248 {
+    windows_extended_path(path)
+  } else {
+    path
+  }
+  let real = @fs.realpath(input)
+  if real.length() >= 248 {
+    windows_extended_path(real)
+  } else {
+    real
   }
 }
 
