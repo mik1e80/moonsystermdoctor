@@ -38,7 +38,8 @@ async fn main {
     fail("CLI version does not match moon.mod")
   }
   @fs.mkdir(stage, recursive=true, allow_exist=true)
-  for file in ["LICENSE","THIRD_PARTY_NOTICES.md"] {
+  let notices = ["LICENSE","NOTICE","THIRD_PARTY_NOTICES.md"]
+  for file in notices {
     let contents = @fs.read_file(file)
     if contents.binary().is_empty() { fail("Missing notice: \{file}") }
     @fs.write_file(stage+"/"+file, contents)
@@ -47,7 +48,7 @@ async fn main {
   if !(@async.platform is Windows) { @fs.chmod(stage+"/doctor.exe", 493) }
   let build = "source=\{sha}\nplatform=\{platform}\nversion=\{version}\ncompiler=\{compiler}\nmoon=\{moon}\n"
   @fs.write_file(stage+"/BUILD.txt", build)
-  let files = ["doctor.exe","LICENSE","THIRD_PARTY_NOTICES.md","BUILD.txt"]
+  let files = ["doctor.exe"] + notices + ["BUILD.txt"]
   let mut sums = ""
   for file in files {
     sums += digest(stage+"/"+file)+"  "+file+"\n"

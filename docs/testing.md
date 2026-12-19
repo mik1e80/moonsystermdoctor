@@ -28,7 +28,13 @@ JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照相关的�
 | 诊断和 CI | `report_test.mbt`、`security_test.mbt`、`remediation_test.mbt`、`scripts/verify_cli.mbtx` | 三种报告提供诊断码、建议和证据。验证脱敏、退出码 0/1/2、执行错误优先级和未完成运行 |
 | 平台替换 | `examples/basic`、`security_test.mbt` | Mock 不执行宿主操作，缺少探测能力时明确返回 Unsupported |
 
-## 0.1.2-rc.1 本地验证
+## 当前分支的发布前检查
+
+在干净检出中按 [发布流程](releasing.md) 构建 Release CLI。`moon run scripts/verify_quality.mbtx` 覆盖 PATH、前置阻塞、配置约束和未知指标。`moon run scripts/package_cli.mbtx` 要求固定编译器，检查提交、版本、许可文件和摘要，并解压执行 CLI。打包成功不能证明注册表已更新。
+
+用 RC1 复核默认工具链时，在构建 Debug CLI 后执行 `moon run scripts/verify_cli.mbtx`。当前源码应接受 `moonc 1.0.0-rc1`。注册表 0.1.2 的默认检查可能返回 `tool_version`，详见 [版本策略](../README.md#预发布版本与候选包)。提交前用固定 SDK 执行 `moon info --target native`，避免混入不同编译器生成的接口格式差异。
+
+## 历史记录 · 0.1.2-rc.1
 
 | 验证 | 结果 |
 |---|---|
@@ -39,7 +45,7 @@ JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照相关的�
 | 库调用 | Mock 示例和自定义规则示例运行通过 |
 | 依赖快照 | 本机 `moon tree --json` 实际导出后，直接依赖 moonbitlang/async 的版本和 registry 来源检查通过 |
 
-本地验证使用编译器 `0.10.17+d971670cd`，未运行全量测试。表中 6 项来自文件、有界读取、写权限、工具链、网络、资源和 CLI 参数相关测试文件。上面的 CI 命令额外覆盖平台边界和内部解析。候选版未发布到 Mooncakes，Linux 和 macOS 的结论以候选提交对应的 CI 为准。
+上表只记录当时使用编译器 `0.10.17+d971670cd` 运行的定向测试。正式版 0.1.2 已发布，表中结果仅适用于该候选构建。Linux 和 macOS 的结论以对应提交的 CI 为准。
 
 此前候选构建已完成打包、Native 发布构建和本地工作区的独立消费者验证。该记录不代表新提交已发布或经过注册表安装验证。
 

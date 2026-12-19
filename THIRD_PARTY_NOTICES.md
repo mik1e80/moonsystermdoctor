@@ -4,9 +4,13 @@
 - [MoonBit x 0.5.7](https://github.com/moonbitlang/x) （Apache-2.0）提供依赖快照校验所用的 SHA-256。
 - [MoonBit core](https://github.com/moonbitlang/core) （Apache-2.0）来自 MoonBit 工具链。
 - [setup-moonbit](https://github.com/hustcer/setup-moonbit) （MIT）在 CI 中安装工具链。
-- [actions/checkout](https://github.com/actions/checkout) 与 [actions/upload-artifact](https://github.com/actions/upload-artifact) （MIT）用于检出源码和上传 CI 产物。发布工作流使用完整提交 SHA。
+- [actions/checkout](https://github.com/actions/checkout)、[actions/upload-artifact](https://github.com/actions/upload-artifact) 和 [actions/download-artifact](https://github.com/actions/download-artifact)（MIT）用于检出源码、上传和下载产物。CI 和发布工作流均使用完整提交 SHA。
 - [Flutter doctor](https://github.com/flutter/flutter) （BSD-3-Clause）和 [Homebrew doctor](https://github.com/Homebrew/brew) （BSD-2-Clause）提供设计参考。本项目未移植这两个项目的实现代码。
 
 项目示例使用自编数据，`pkg.generated.mbti` 由 MoonBit 工具链生成。更多参考见 [生态差异](docs/ecosystem.md)。
+
+依赖许可依据包括 `moonbitlang/x@0.5.7` 的 `moon.mod` 中的 `license = "Apache-2.0"`，以及 `moonbitlang/async@0.22.5` 的模块声明和 LICENSE。发布时应保留相应版本的上游元数据。
+
+固定 SDK 的 CREDITS.md 列出 wasm-opt（Binaryen，Apache-2.0）、tcc（LGPL-2.1）和 simdutf（MIT）。该清单描述 SDK 的可选组件。发布者应按实际构建参数和链接结果核查 CLI 所含组件，并在分发前补齐相应许可材料。
 
 `native/system.c`、`native/rooted_read.c` 与 `native/version_process.c` 由本项目编写，均使用 Apache-2.0。分发 CLI 时附带项目许可及第三方声明。
