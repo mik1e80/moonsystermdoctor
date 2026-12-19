@@ -66,7 +66,7 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-下面的最小示例使用 0.1.2，与仓库的 `examples/basic` 使用相同的包别名和直接依赖。
+下面的最小示例使用 0.1.3，与仓库的 `examples/basic` 使用相同的包别名和直接依赖。
 
 在新目录建立 `moon.mod`。
 
@@ -76,7 +76,7 @@ version = "0.1.0"
 preferred_target = "native"
 
 import {
-  "mik1e80/moonsystemdoctor@0.1.2",
+  "mik1e80/moonsystemdoctor@0.1.3",
   "moonbitlang/async@0.22.5",
 }
 ```
@@ -125,7 +125,7 @@ moon run examples/custom_rule
 
 ## 预发布版本与候选包
 
-当前分支的 `*` 接受合法的预发布版本。工具检查只有稳定版下限且包含端点时，按 SemVer 优先级比较。例如 `>=0.10.7` 接受 `moonc 1.0.0-rc1`，拒绝 `0.10.7-rc1`。有界区间及非通配依赖约束仍需显式提及同一主、次、补丁版本的预发布号。已发布的 0.1.2 使用原有策略，如需匹配上述编译器可显式配置 `>=1.0.0-rc1`。构建工具链与运行时 PATH 中的工具链可能不同。
+从 0.1.3 起，`*` 接受合法的预发布版本。工具检查只有稳定版下限且包含端点时，按 SemVer 优先级比较。例如 `>=0.10.7` 接受 `moonc 1.0.0-rc1`，拒绝 `0.10.7-rc1`。有界区间及非通配依赖约束仍需显式提及同一主、次、补丁版本的预发布号。0.1.2 使用原有策略，如需匹配上述编译器可显式配置 `>=1.0.0-rc1`。构建工具链与运行时 PATH 中的工具链可能不同。
 
 [候选包工作流](.github/workflows/release.yml) 按平台生成 `doctor.tar.gz` 和 `doctor.tar.gz.sha256`。下载对应平台产物后，先核对压缩包摘要，再解压检查内部文件及构建来源。详见[发布与校验步骤](docs/releasing.md)。
 

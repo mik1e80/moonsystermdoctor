@@ -1,6 +1,6 @@
 ///|
 /// Version shared by the CLI and its reports.
-pub let tool_version : String = "0.1.2"
+pub let tool_version : String = "0.1.3"
 
 ///|
 pub(all) struct ReportMetadata {
