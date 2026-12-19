@@ -129,3 +129,17 @@ async test "snapshot digest detects changed project manifests" {
     assert_eq(results[0].finding.code, expected)
   }
 }
+
+///|
+test "root is not its own direct dependency" {
+  let source =
+    #|{"version":1,"status":"success","root":0,"modules":[{"name":"lib","version":"1.0.0","source":{"kind":"local"}}],"edges":[{"from":0,"to":0,"name":"lib"}]}
+  assert_true(
+    try {
+      @moonsystemdoctor.read_moon_dependency(source, "lib") |> ignore
+      false
+    } catch {
+      _ => true
+    },
+  )
+}

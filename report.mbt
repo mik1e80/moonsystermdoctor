@@ -36,9 +36,6 @@ fn scrub(text : String, secrets : Array[String], limit : Int32) -> String {
       }
     }
   }
-  if !remaining.is_empty() {
-    out.write_char('…')
-  }
   out.to_string()
 }
 
@@ -80,7 +77,6 @@ fn clean_result(
   // messages, guidance, and other evidence before any display truncation.
   let local_secrets = f.evidence
     .iter()
-    .take(32)
     .filter(e => !e.value.is_empty() && (e.sensitive || sensitive_key(e.key)))
     .map(e => e.value)
     .collect()
@@ -103,12 +99,13 @@ fn clean_result(
     })
     .collect()
   {
-    ..result,
-    rule_id: scrub(result.rule_id, secrets, 128),
-    category: scrub(result.category, secrets, 128),
+    duration_ms: result.duration_ms.max(0L),
+    severity: result.severity,
+    rule_id: display_text(result.rule_id, limit=128),
+    category: display_text(result.category, limit=128),
     finding: {
       ..f,
-      code: scrub(f.code, secrets, 128),
+      code: display_text(f.code, limit=128),
       message: scrub(f.message, secrets, 1024),
       remediation: scrub(f.remediation, secrets, 1024),
       evidence,

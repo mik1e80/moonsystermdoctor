@@ -1,5 +1,7 @@
 # 兼容性
 
+Windows 长路径验证包含超过 260 字符的 Unicode 根目录和受信工具目录。根目录内的文件请使用完整文件名。Windows 8.3 短别名未纳入兼容性保证，路径与句柄规范名称不一致时读取会被拒绝。
+
 CI 固定编译器 `0.10.17+d971670cd`，覆盖 Windows Server 2022、Ubuntu 24.04 和 macOS 15。首轮关键路径验证记录见 [GitHub Actions](https://github.com/mik1e80/moonsystermdoctor/actions/runs/46607448596)。
 
 | 环境 | 已验证范围 |

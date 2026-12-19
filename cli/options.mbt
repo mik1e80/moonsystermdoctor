@@ -92,6 +92,10 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
         if value.is_empty() || value.has_prefix("--") {
           raise @doctor.DoctorError("invalid CLI option value")
         }
+        if (key == "--jobs" || key == "--budget-ms") &&
+          !value.iter().all(c => c.is_ascii_digit()) {
+          raise @doctor.DoctorError("expected decimal digits")
+        }
         options[key] = value
         index += 2
       }

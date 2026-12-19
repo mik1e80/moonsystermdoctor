@@ -121,3 +121,22 @@ async test "unknown resource names are invalid but missing capabilities are unsu
     "unsupported",
   )
 }
+
+///|
+async test "Windows reserved aliases do not satisfy conditions and profile selections are unique" {
+  let host = @moonsystemdoctor.MockPlatform::new(facts={
+    "doctor.os": "windows",
+    "DEPENDENCY.FOO": "1.0.0",
+    "Dependency_Source.foo": "registry",
+  })
+  let source =
+    #|{"schema_version":1,"rules":[{"id":"os","type":"platform","when":{"present":"dependency.foo"}},{"id":"bar","name":"","type":"platform","when":{"present":"dependency_source.foo"}}],"profiles":{"ci":["os","bar","os"]}}
+  let config = @moonsystemdoctor.Configuration::parse(source, host)
+  assert_eq(config.registry.list().map(r => r.name), ["os", "bar"])
+  assert_eq(config.selection(profile="ci"), ["os", "bar"])
+  let results = config.registry.run(config.context(host))
+  assert_eq(results.map(r => r.finding.code), [
+    "condition_false", "condition_false",
+  ])
+  assert_true(results.iter().all(r => !r.finding.remediation.is_empty()))
+}

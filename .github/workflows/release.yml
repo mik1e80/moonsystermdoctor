@@ -60,7 +60,7 @@ jobs:
           "${check[@]}" doctor.tar.gz.sha256
           tar -xzf doctor.tar.gz
           "${check[@]}" SHA256SUMS
-          test -s LICENSE && test -s THIRD_PARTY_NOTICES.md || exit 1
+          test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.md || exit 1
           grep -Fx "source=$SOURCE_SHA" BUILD.txt
           grep -Fx "platform=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" BUILD.txt
           grep -F 'compiler=v0.10.17+d971670cd ' BUILD.txt

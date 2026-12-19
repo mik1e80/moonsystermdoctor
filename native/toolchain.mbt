@@ -3,6 +3,10 @@ fn absolute_tool_directory(directory : String, windows : Bool) -> Bool {
   if !windows {
     return directory.has_prefix("/")
   }
+  let directory = directory[:]
+    .strip_prefix("\\\\?\\")
+    .unwrap_or(directory[:])
+    .to_owned()
   match directory.to_array() {
     [drive, ':', '/' | '\\', ..] =>
       drive.is_ascii_alphabetic() && !directory[2:].contains(":")
@@ -29,9 +33,21 @@ async fn Host::find_tool(self : Host, name : String) -> String? {
       !absolute_tool_directory(directory, windows) {
       continue
     }
-    let candidate = directory + "/" + name + (if windows { ".exe" } else { "" })
-    if @fs.exists(candidate) && @fs.can_execute(candidate) {
-      let canonical = @fs.realpath(candidate)
+    let candidate = directory
+      .trim_end(chars=if windows { "/\\" } else { "/" })
+      .to_owned() +
+      (if windows { "\\" } else { "/" }) +
+      name +
+      (if windows { ".exe" } else { "" })
+    let candidate = if windows && candidate.length() >= 248 {
+      windows_extended_path(candidate)
+    } else {
+      candidate
+    }
+    if @fs.exists(candidate) &&
+      @fs.kind(candidate) == Regular &&
+      @fs.can_execute(candidate) {
+      let canonical = canonical_host_path(candidate)
       if self.trusted_tool_dirs.is_empty() ||
         self.trusted_tool_dirs.iter().any(root => within_root(root, canonical)) {
         return Some(canonical)
@@ -94,10 +110,26 @@ fn observed_version(name : String, output : String) -> @doctor.Version? {
       } else {
         candidate
       }
-      return Some(@doctor.Version::parse(candidate)) catch { _ => None }
+      let parsed = Some(@doctor.Version::parse(candidate)) catch { _ => None }
+      if parsed is Some(_) {
+        return parsed
+      }
     }
   }
   None
+}
+
+///|
+fn tool_accepts(
+  requirement : @doctor.Requirement,
+  version : @doctor.Version,
+) -> Bool {
+  if requirement.lower is Some((floor, true)) &&
+    requirement.upper is None &&
+    floor.prerelease.is_empty() {
+    return version.compare(floor) >= 0
+  }
+  requirement.accepts(version)
 }
 
 ///|
@@ -164,7 +196,7 @@ async fn Host::tool_probe(
         "Tool output has no recognized semantic version",
       )
     Some(version) =>
-      if requirement.accepts(version) {
+      if tool_accepts(requirement, version) {
         @doctor.finding(
           Passed,
           "tool_ready",

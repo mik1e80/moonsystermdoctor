@@ -19,7 +19,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
           version: '0.10.17+d971670cd'
@@ -36,11 +36,22 @@ jobs:
         run: moon test --target native --deny-warn native/filesystem_test.mbt native/writable_test.mbt native/toolchain_test.mbt native/toolchain_wbtest.mbt native/network_test.mbt native/resources_test.mbt native/boundary_test.mbt native/environment_wbtest.mbt cli/options_test.mbt
       - run: moon build --target native --deny-warn cmd/doctor
       - run: moon run scripts/verify_cli.mbtx
+      - name: Validate CLI reports against the published schema
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $reports = Get-ChildItem _build/schema-checks -Filter '*.json'
+          if (!$reports) { throw 'No CLI reports' }
+          foreach ($report in $reports) {
+            if (!(Get-Content -LiteralPath $report.FullName -Raw | Test-Json -SchemaFile docs/report.schema.json)) {
+              throw "Schema mismatch in $report"
+            }
+          }
       - run: moon build --target native --deny-warn internal/probe_fixture
       - run: moon run scripts/verify_native_hardening.mbtx
       - run: moon run examples/basic
       - run: moon run examples/custom_rule
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: focused-evidence-${{ matrix.os }}
           path: _build/evidence/
@@ -48,7 +59,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
           version: '0.10.17+d971670cd'
@@ -58,7 +69,11 @@ jobs:
       - run: moon test --target wasm-gc version_test.mbt report_test.mbt config_test.mbt configuration_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt
   native-full:
     if: github.event_name == 'workflow_dispatch' && inputs.full_native
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

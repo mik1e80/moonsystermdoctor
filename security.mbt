@@ -87,7 +87,7 @@ pub fn sensitive_key(key : String) -> Bool {
     .replace_all(old=".", new="")
   [
     "token", "password", "secret", "credential", "authorization", "cookie", "privatekey",
-    "apikey", "accesskey", "databaseurl", "dbpass", "sshkey",
+    "apikey", "accesskey", "databaseurl", "dbpass", "sshkey", "passwd", "pwd",
   ]
   .iter()
   .any(k => key.contains(k))
@@ -101,7 +101,6 @@ pub fn display_text(text : String, limit~ : Int32 = 1024) -> String {
   let mut count = 0
   for c in text {
     if count >= safe_limit {
-      out.write_string("…")
       break
     }
     if c.is_control() {

@@ -51,6 +51,11 @@ pub fn remediation_for(code : String) -> String {
     "execution_error" => "Check platform capabilities and target access"
     "dependency_blocked" =>
       "Resolve the prerequisite findings before retrying this rule"
+    "network_disabled" => "Enable network probes only for approved targets"
+    "condition_false" =>
+      "Check whether this rule applies to the current environment"
+    "cancelled" => "Retry when the run can finish"
+    "budget_exhausted" => "Select fewer rules or increase the run budget"
     _ => ""
   }
 }

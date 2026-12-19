@@ -23,12 +23,8 @@ async fn run() -> Int32 {
   if options.command is Rules {
     let secrets = @core.secret_values(host.facts())
     for rule in config.registry.list() {
-      println(
-        @core.redact_message(
-          "\{rule.id}\t\{rule.category}\tenabled=\{rule.enabled}\t\{rule.name}",
-          secrets,
-        ),
-      )
+      let name = @core.redact_message(rule.name, secrets)
+      println("\{rule.id}\t\{rule.category}\tenabled=\{rule.enabled}\t\{name}")
     }
     return 0
   }

@@ -314,6 +314,9 @@ pub fn Requirement::conflicts(self : Requirement) -> Bool {
 
 ///|
 pub fn Requirement::accepts(self : Requirement, version : Version) -> Bool {
+  if self.lower is None && self.upper is None {
+    return true
+  }
   if !version.prerelease.is_empty() &&
     !self.prerelease_cores.contains(
       (version.major, version.minor, version.patch),

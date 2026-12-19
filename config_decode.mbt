@@ -373,7 +373,10 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
   }
   let base = {
     ..base,
-    name: optional_text(map, "name", base.name),
+    name: match optional_text(map, "name", id) {
+      "" => id
+      name => name
+    },
     severity,
     priority: int_field(map, "priority", 100, -10000, 10000),
     dependencies,
