@@ -88,7 +88,7 @@ async fn main {
         fail("CLI did not identify the incomplete run")
       }
     }
-    evidence.push({"case": name, "exit_code": code, "expected": expected})
+    evidence.push({"case": name, "exit_code": code, "expected": expected, "json_report": args.contains("json")})
     println("CLI \{name}: passed (exit \{code})")
   }
   @fs.mkdir("_build/evidence", recursive=true, allow_exist=true)

@@ -38,7 +38,14 @@ async fn main {
     fail("CLI version does not match moon.mod")
   }
   @fs.mkdir(stage, recursive=true, allow_exist=true)
-  let notices = ["LICENSE","NOTICE","THIRD_PARTY_NOTICES.md"]
+  let manifest = "licenses/moonbitlang-x-0.5.7.mod.txt"
+  let installed = @fs.read_file(".mooncakes/moonbitlang/x/moon.mod").text()
+  let recorded = @fs.read_file(manifest).text()
+  if installed.replace_all(old="\r\n", new="\n") != recorded.replace_all(old="\r\n", new="\n") {
+    fail("moonbitlang/x metadata changed; review the upstream version and license")
+  }
+  @fs.mkdir(stage+"/licenses", recursive=true, allow_exist=true)
+  let notices = ["LICENSE","NOTICE","THIRD_PARTY_NOTICES.md",manifest,"licenses/MOONBIT-SDK-CREDITS.md"]
   for file in notices {
     let contents = @fs.read_file(file)
     if contents.binary().is_empty() { fail("Missing notice: \{file}") }

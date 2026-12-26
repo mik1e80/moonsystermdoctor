@@ -9,8 +9,8 @@
 
 项目示例使用自编数据，`pkg.generated.mbti` 由 MoonBit 工具链生成。更多参考见 [生态差异](docs/ecosystem.md)。
 
-依赖许可依据包括 `moonbitlang/x@0.5.7` 的 `moon.mod` 中的 `license = "Apache-2.0"`，以及 `moonbitlang/async@0.22.5` 的模块声明和 LICENSE。发布时应保留相应版本的上游元数据。
+包中保存了 [moonbitlang/x 0.5.7 的上游模块声明](licenses/moonbitlang-x-0.5.7.mod.txt)。该版本的安装目录未提供独立 LICENSE，许可依据为其中的 `license = "Apache-2.0"`。打包脚本会比对实际安装的清单。moonbitlang/async 0.22.5 的模块声明和 LICENSE 均标注 Apache-2.0。
 
-固定 SDK 的 CREDITS.md 列出 wasm-opt（Binaryen，Apache-2.0）、tcc（LGPL-2.1）和 simdutf（MIT）。该清单描述 SDK 的可选组件。发布者应按实际构建参数和链接结果核查 CLI 所含组件，并在分发前补齐相应许可材料。
+随附[固定 SDK 的第三方声明](licenses/MOONBIT-SDK-CREDITS.md)，其中列出 wasm-opt（Binaryen，Apache-2.0）、tcc（LGPL-2.1）和 simdutf（MIT）。该清单描述 SDK 的可选组件。分发前仍需核对目标平台的链接输入与产物。
 
 `native/system.c`、`native/rooted_read.c` 与 `native/version_process.c` 由本项目编写，均使用 Apache-2.0。分发 CLI 时附带项目许可及第三方声明。

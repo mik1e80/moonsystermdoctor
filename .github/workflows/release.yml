@@ -6,6 +6,10 @@ on:
       - '.github/workflows/release.yml'
       - 'scripts/package_cli.mbtx'
       - 'scripts/verify_quality.mbtx'
+      - 'licenses/**'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES.md'
 env:
   SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 permissions:
@@ -61,6 +65,10 @@ jobs:
           tar -xzf doctor.tar.gz
           "${check[@]}" SHA256SUMS
           test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.md || exit 1
+          test -s licenses/MOONBIT-SDK-CREDITS.md
+          grep -F 'name = "moonbitlang/x"' licenses/moonbitlang-x-0.5.7.mod.txt
+          grep -F 'version = "0.5.7"' licenses/moonbitlang-x-0.5.7.mod.txt
+          grep -F 'license = "Apache-2.0"' licenses/moonbitlang-x-0.5.7.mod.txt
           grep -Fx "source=$SOURCE_SHA" BUILD.txt
           grep -Fx "platform=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" BUILD.txt
           grep -F 'compiler=v0.10.17+d971670cd ' BUILD.txt
