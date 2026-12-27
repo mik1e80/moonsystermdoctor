@@ -70,6 +70,19 @@ fn observed_version(name : String, output : String) -> @doctor.Version? {
           line.strip_prefix("moonc ")
         }
       "git" => line.strip_prefix("git version ")
+      "node" => if line.has_prefix("v") { Some(line) } else { None }
+      "npm" => Some(line)
+      "python" | "python3" => line.strip_prefix("Python ")
+      "cargo" => line.strip_prefix("cargo ")
+      "rustc" => line.strip_prefix("rustc ")
+      "go" => line.strip_prefix("go version go")
+      "cmake" => line.strip_prefix("cmake version ")
+      "java" =>
+        ["openjdk ", "java ", "openjdk version ", "java version "]
+        .iter()
+        .filter_map(p => line.strip_prefix(p))
+        .filter(t => !t.has_prefix("version "))
+        .next()
       "clang" | "cc" | "gcc" => {
         let clang = if name != "gcc" {
           [
@@ -110,6 +123,16 @@ fn observed_version(name : String, output : String) -> @doctor.Version? {
       } else {
         candidate
       }
+      let candidate = if name == "java" || name == "go" {
+        let raw = candidate.trim(chars="\"").to_owned()
+        match raw.split(".").count() {
+          1 => raw + ".0.0"
+          2 => raw + ".0"
+          _ => raw
+        }
+      } else {
+        candidate
+      }
       let parsed = Some(@doctor.Version::parse(candidate)) catch { _ => None }
       if parsed is Some(_) {
         return parsed
@@ -138,7 +161,26 @@ async fn Host::tool_probe(
   name : String,
   constraint : String,
 ) -> @doctor.Finding {
-  if !["moon", "moonc", "git", "cc", "clang", "gcc"].contains(name) {
+  let extended = [
+    "node", "npm", "python", "python3", "cargo", "rustc", "go", "cmake", "java",
+  ].contains(name)
+  if extended && self.trusted_tool_dirs.is_empty() {
+    return @doctor.finding(
+      Error,
+      "tool_trust_required",
+      "Extended probes require explicit trusted tools",
+      remediation="Use --trusted-tools with an absolute directory containing the installed tool",
+    )
+  }
+  if name == "go" && self.snapshot.get("GOTOOLCHAIN") != Some("local") {
+    return @doctor.finding(
+      Error,
+      "tool_policy",
+      "Go toolchain auto-selection must be disabled",
+      remediation="Set GOTOOLCHAIN=local before invoking Doctor",
+    )
+  }
+  if !extended && !["moon", "moonc", "git", "cc", "clang", "gcc"].contains(name) {
     return @doctor.finding(
       Error,
       "tool_denied",
@@ -158,17 +200,19 @@ async fn Host::tool_probe(
       return @doctor.finding(
         Failed,
         "tool_missing",
-        "Tool was not found in absolute PATH entries",
-        remediation="Install the required tool and verify PATH",
+        "Tool was not found in the selected directories",
+        remediation="Check the trusted directory or absolute PATH entries for an executable file",
       )
     Some(path) => path
   }
   let option = match name {
-    "moon" => "version"
+    "moon" | "go" => "version"
+    "java" => "-version"
     "moonc" => "-v"
     _ => "--version"
   }
-  let output = version_output(executable, option, self.root) catch {
+  let cwd = if extended { self.trusted_tool_dirs[0] } else { self.root }
+  let output = version_output(executable, option, cwd) catch {
     err => {
       if @async.is_being_cancelled() {
         raise err
@@ -195,20 +239,32 @@ async fn Host::tool_probe(
         "tool_version_parse",
         "Tool output has no recognized semantic version",
       )
-    Some(version) =>
+    Some(version) => {
+      let mut observed = "\{version.major}.\{version.minor}.\{version.patch}"
+      if !version.prerelease.is_empty() {
+        observed += "-" + version.prerelease.join(".")
+      }
+      let evidence : Array[@doctor.Evidence] = [
+        { key: "tool", value: name, sensitive: false, },
+        { key: "observed_version", value: observed, sensitive: false, },
+        { key: "requirement", value: constraint, sensitive: false, },
+      ]
       if tool_accepts(requirement, version) {
         @doctor.finding(
           Passed,
           "tool_ready",
           "Tool executed successfully and meets its version requirement",
+          evidence~,
         )
       } else {
         @doctor.finding(
           Failed,
           "tool_version",
           "Tool executed but its version is outside the requirement",
-          remediation="Select a compatible toolchain version",
+          evidence~,
+          remediation="Select a version matching the requirement, verify \{name} \{option} in the selected directory, then repeat doctor check",
         )
       }
+    }
   }
 }

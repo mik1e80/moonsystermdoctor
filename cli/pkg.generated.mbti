@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn compare_reports(String, String) -> String raise @moonsystemdoctor.DoctorError
+
 pub fn help() -> String
 
 pub fn parse(Array[String]) -> Options raise @moonsystemdoctor.DoctorError
@@ -15,6 +17,7 @@ pub fn parse(Array[String]) -> Options raise @moonsystemdoctor.DoctorError
 // Types and methods
 pub(all) enum Command {
   Check
+  Compare
   Rules
   Version
   Help
@@ -24,6 +27,8 @@ pub struct Options {
   command : Command
   root : String
   config : String?
+  trusted_tools : String?
+  comparison : (String, String)?
   profile : String?
   category : String?
   format : String

@@ -1,6 +1,7 @@
 ///|
 pub(all) enum Command {
   Check
+  Compare
   Rules
   Version
   Help
@@ -11,6 +12,8 @@ pub struct Options {
   command : Command
   root : String
   config : String?
+  trusted_tools : String?
+  comparison : (String, String)?
   profile : String?
   category : String?
   format : String
@@ -27,11 +30,13 @@ pub fn help() -> String {
     #|MoonSystemDoctor — read-only development environment diagnostics
     #|Usage:
     #|  moon-system-doctor check [options]
+    #|  moon-system-doctor compare --before OLD.json --after NEW.json [--root PATH]
     #|  moon-system-doctor rules list [--root PATH] [--config FILE]
     #|  moon-system-doctor version
     #|Options:
     #|  --root PATH           diagnostic root (default: current directory)
     #|  --config FILE         root-relative doctor JSON; replaces built-in rules
+    #|  --trusted-tools DIR   replace PATH with one absolute trusted tool directory
     #|  --profile NAME        declared profile (built-in: development, ci)
     #|  --category NAME       select a category, including its prerequisites
     #|  --format FORMAT       text, json or markdown
@@ -54,6 +59,7 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
     None | Some("help" | "--help" | "-h") => Help
     Some("version" | "--version") => Version
     Some("check") => Check
+    Some("compare") => Compare
     Some("rules") => Rules
     _ => raise @doctor.DoctorError("unknown command; use --help")
   }
@@ -78,6 +84,9 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
         index += 1
       }
       "--root"
+      | "--trusted-tools"
+      | "--before"
+      | "--after"
       | "--config"
       | "--profile"
       | "--category"
@@ -112,6 +121,24 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
     ) {
     raise @doctor.DoctorError("rules list accepts only --root and --config")
   }
+  let comparison = if command is Compare {
+    guard options.get("--before") is Some(old) &&
+      options.get("--after") is Some(current) &&
+      @doctor.safe_relative(old) &&
+      @doctor.safe_relative(current) &&
+      flags.is_empty() &&
+      options.keys().all(k => ["--root", "--before", "--after"].contains(k)) else {
+      raise @doctor.DoctorError(
+        "compare requires safe --before and --after files",
+      )
+    }
+    Some((old, current))
+  } else {
+    if options.contains("--before") || options.contains("--after") {
+      raise @doctor.DoctorError("report paths require compare")
+    }
+    None
+  }
   let format = options.get("--format").unwrap_or("text")
   if !["text", "json", "markdown"].contains(format) {
     raise @doctor.DoctorError("unknown report format")
@@ -140,6 +167,8 @@ pub fn parse(args : Array[String]) -> Options raise @doctor.DoctorError {
   }
   {
     command,
+    comparison,
+    trusted_tools: options.get("--trusted-tools"),
     root: options.get("--root").unwrap_or("."),
     config,
     profile: options.get("--profile"),

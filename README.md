@@ -6,6 +6,8 @@ MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖�
 
 仓库地址保留 `moonsystermdoctor` 的既有拼写；产品名为 MoonSystemDoctor，模块名为 `mik1e80/moonsystemdoctor`。
 
+本分支新增功能请从源码运行。Mooncakes 0.1.3 不包含本轮新增的本地模块观测、传递依赖分析、扩展工具和报告对比。参见[项目接入与故障复现](docs/integration.md)及[性能基准](benchmarks/README.md)。
+
 ## 已实现
 
 | 能力 | 实现范围 |
@@ -14,7 +16,7 @@ MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖�
 | 规则与调度 | 注册/注销/启停、优先级、DAG 验证、依赖阻塞、单项错误隔离、异步超时、取消令牌、总预算 |
 | 条件 | 有界 AND / OR / NOT、变量存在性与相等判断 |
 | 环境与工具链 | OS/架构、环境变量、PATH 完整条目检查，包括 moon/moonc/git/cc/clang/gcc 的版本命令 |
-| 依赖 | 显式版本清单或 `moon tree --json` 快照、SemVer 约束和来源检查 |
+| 依赖 | 版本清单、已安装模块元数据、Moon 快照、传递依赖路径与冲突、SemVer 约束和来源检查 |
 | 文件与配置 | 根目录边界、文件类型和权限、有界 UTF-8 读取、JSON 类型、数值范围与字段依赖 |
 | 网络与资源 | 显式授权的 DNS/TCP、CPU 数、内存总量和可用量、目录所在磁盘空间、当前进程 ID |
 | 报告与 CLI | Text/JSON/Markdown、敏感证据脱敏、profile/category/config、稳定退出码 |
