@@ -19,6 +19,34 @@ async fn digest(path : String) -> String {
   @crypto.bytes_to_hex_string(@crypto.sha256(@fs.read_file(path).binary()))
 }
 
+// Derive the SDK root from the pinned Moon executable's own version report,
+// not from a possibly stale HOME or another installation on PATH.
+async fn sdk_root() -> String {
+  let report = command("moon", ["version", "--all"])
+  for row in report.split("\n") {
+    if row.has_prefix("moonc v0.10.17+d971670cd ") {
+      guard row.split_once(") ") is Some((_, executable)) else {
+        fail("Cannot locate pinned MoonBit SDK from moon version --all")
+      }
+      let path = executable.trim().to_owned().replace_all(old="\\", new="/")
+      guard path.rev_find("/bin/") is Some(index) else {
+        fail("Pinned compiler is not inside its SDK bin directory")
+      }
+      return path[:index].to_owned()
+    }
+  }
+  fail("Missing pinned compiler path in moon version --all")
+}
+
+async fn check_metadata(path : String, name : String, number : String) -> Unit {
+  let rows = @fs.read_file(path).text().split("\n").map(row => row.trim().to_owned()).collect()
+  if !rows.contains("name = \"\{name}\"") ||
+    !rows.contains("version = \"\{number}\"") ||
+    !rows.contains("license = \"Apache-2.0\"") {
+    fail("Unexpected dependency metadata: \{name}")
+  }
+}
+
 async fn main {
   let sha = command("git", ["rev-parse", "HEAD"])
   if @env.get_env_var("SOURCE_SHA").unwrap_or(sha) != sha ||
@@ -38,11 +66,33 @@ async fn main {
     fail("CLI version does not match moon.mod")
   }
   @fs.mkdir(stage, recursive=true, allow_exist=true)
-  let notices = ["LICENSE","NOTICE","THIRD_PARTY_NOTICES.md"]
-  for file in notices {
-    let contents = @fs.read_file(file)
-    if contents.binary().is_empty() { fail("Missing notice: \{file}") }
-    @fs.write_file(stage+"/"+file, contents)
+  let sdk = sdk_root()
+  let core = sdk+"/lib/core"
+  let async_pkg = ".mooncakes/moonbitlang/async"
+  let x_pkg = ".mooncakes/moonbitlang/x"
+  check_metadata(core+"/moon.mod", "moonbitlang/core", "0.10.17+d971670cd")
+  check_metadata(async_pkg+"/moon.mod", "moonbitlang/async", "0.22.5")
+  check_metadata(x_pkg+"/moon.mod", "moonbitlang/x", "0.5.7")
+  let sources = [
+    ("LICENSE", "LICENSE"),
+    ("NOTICE", "NOTICE"),
+    ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+    ("licenses/MIMALLOC-LICENSE", "MIMALLOC-LICENSE"),
+    ("licenses/LIBBACKTRACE-NOTICE", "LIBBACKTRACE-NOTICE"),
+    (sdk+"/CREDITS.md", "SDK-CREDITS.md"),
+    (core+"/LICENSE", "MOONBIT-CORE-LICENSE"),
+    (core+"/NOTICE", "MOONBIT-CORE-NOTICE"),
+    (core+"/moon.mod", "MOONBIT-CORE-METADATA"),
+    (async_pkg+"/LICENSE", "MOONBIT-ASYNC-LICENSE"),
+    (async_pkg+"/moon.mod", "MOONBIT-ASYNC-METADATA"),
+    (x_pkg+"/moon.mod", "MOONBIT-X-METADATA"),
+  ]
+  let notices = []
+  for (source, name) in sources {
+    let contents = @fs.read_file(source)
+    if contents.binary().is_empty() { fail("Missing notice: \{name}") }
+    @fs.write_file(stage+"/"+name, contents)
+    notices.push(name)
   }
   @fs.write_file(stage+"/doctor.exe", @fs.read_file(binary))
   if !(@async.platform is Windows) { @fs.chmod(stage+"/doctor.exe", 493) }

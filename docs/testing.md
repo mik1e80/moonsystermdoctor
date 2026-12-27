@@ -11,7 +11,7 @@ moon build --target native --deny-warn cmd/doctor
 moon run scripts/verify_cli.mbtx
 ```
 
-调度验证覆盖依赖环、错误隔离、超时、并发槽位复用和 4,096 条规则的依赖链。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。CLI 脚本验证退出码 0/1/2、JSON 和未完成运行判定，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
+调度验证覆盖依赖环、错误隔离、超时、并发槽位复用和 4,096 条规则的依赖链。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。TCP 回归分别绑定 IPv4、IPv6 loopback 并以 `localhost` 连接，验证默认禁止网络及多地址回退；所有解析和 TCP 测试目标均为本机或在格式校验阶段拒绝的无效输入。CLI 脚本验证退出码 0/1/2、JSON 和未完成运行判定，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
 
 JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照相关的六个测试文件，具体执行范围由各后端支持的测试类型决定。平台结论和 CI 记录见 [兼容性](compatibility.md)。
 

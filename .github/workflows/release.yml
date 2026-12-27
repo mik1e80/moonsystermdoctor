@@ -60,7 +60,12 @@ jobs:
           "${check[@]}" doctor.tar.gz.sha256
           tar -xzf doctor.tar.gz
           "${check[@]}" SHA256SUMS
-          test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.md || exit 1
+          for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md SDK-CREDITS.md MIMALLOC-LICENSE LIBBACKTRACE-NOTICE \
+            MOONBIT-CORE-LICENSE MOONBIT-CORE-NOTICE MOONBIT-CORE-METADATA \
+            MOONBIT-ASYNC-LICENSE MOONBIT-ASYNC-METADATA MOONBIT-X-METADATA; do
+            test -s "$file"
+            grep -E "^[0-9a-f]{64}  $file$" SHA256SUMS
+          done
           grep -Fx "source=$SOURCE_SHA" BUILD.txt
           grep -Fx "platform=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" BUILD.txt
           grep -F 'compiler=v0.10.17+d971670cd ' BUILD.txt

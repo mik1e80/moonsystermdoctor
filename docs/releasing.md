@@ -22,6 +22,8 @@ cat BUILD.txt
 ./doctor.exe rules list
 ```
 
-逐项比较 BUILD.txt 的源码提交、平台、CLI 版本和工具链与预期构建。SHA256SUMS 覆盖 doctor.exe、LICENSE、NOTICE、THIRD_PARTY_NOTICES.md 和 BUILD.txt。摘要用于发现损坏，下载来源仍须核实。工作流先检查本地解压内容，再由独立运行器下载相同产物复核并执行平台检查。只有 build 与 smoke 两组均通过才可分发。工作流不会自动发布到 Mooncakes。
+逐项比较 BUILD.txt 的源码提交、平台、CLI 版本和工具链与预期构建。SHA256SUMS 覆盖 doctor.exe、LICENSE、NOTICE、THIRD_PARTY_NOTICES.md、SDK-CREDITS.md、MIMALLOC-LICENSE、LIBBACKTRACE-NOTICE、MOONBIT-CORE-LICENSE、MOONBIT-CORE-NOTICE、MOONBIT-CORE-METADATA、MOONBIT-ASYNC-LICENSE、MOONBIT-ASYNC-METADATA、MOONBIT-X-METADATA 和 BUILD.txt。脚本从 `moon version --all` 的编译器位置找到 SDK，校验 core、async、x 的版本和许可声明，再原样复制上游材料；缺失材料时打包失败。摘要用于发现损坏，下载来源仍须核实。工作流先检查本地解压内容，再由独立运行器下载相同产物复核并执行平台检查。只有 build 与 smoke 两组均通过才可分发。工作流不会自动发布到 Mooncakes。
 
 [候选版本工作流](../.github/workflows/release.yml) 可从 GitHub Actions 手动运行并下载三平台 CLI 产物。正式发布前复核 Apache-2.0 许可、第三方声明、接口差异及 [关键测试](testing.md)。记录已通过验证的提交和工具链版本，并使用有权限的 Mooncakes 账户发布和验证消费者安装。
+
+发布材料不能代替链接审计。对每个候选平台保存实际链接命令及二进制依赖检查结果：Linux 可用 `readelf -d doctor.exe`（动态依赖）、`nm -C doctor.exe`（未裁剪二进制的静态符号），macOS 可用 `otool -L` 和 `nm`，Windows 可用对应编译器的链接输出和 `dumpbin /dependents`。例如 Linux Release CLI 实测包含 simdutf 及 mimalloc 静态符号，构建计划列出 `libbacktrace.a`；这些证据不能仅通过动态依赖列表获得。相应材料已随包保留，来源和观察范围见 [第三方声明](../THIRD_PARTY_NOTICES.md)，不代表其他平台已经验证。未检测到某个符号并不等于未链接；仍须核对构建输入及目标平台实际使用的第三方组件，补齐所需许可证和通知。只在 Windows、macOS、Linux 对应构建与独立 smoke 都成功后才可宣布三平台候选包通过。
