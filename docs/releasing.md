@@ -26,6 +26,8 @@ cat BUILD.txt
 
 ### Native 链接复核
 
+[Linux 构建记录](https://github.com/mik1e80/moonsystermdoctor/actions/runs/52071839949/job/161008240947) 显示 CLI 中有 simdutf 的实现符号。Linux 和 macOS 构建保存二进制摘要、动态依赖和符号表。检测到 simdutf 时，从实际分发压缩包提取 SDK 声明，规范化换行后比对已审阅全文的 SHA-256。更新该文件时需重新核对 MIT 正文并同步工作流摘要。检测到 TinyCC 或 Binaryen 相关符号时阻止分发，等待复核。
+
 在 Windows x64 上用固定 SDK 和 MSVC 14.51 构建本轮 Release 样本，链接器的 `/MAP` 映射显示 `libruntime:runtime-runtime.obj`。未见 Binaryen、TinyCC 或 simdutf 的具名链接输入或符号。`dumpbin /DEPENDENTS` 列出的直接依赖为 WS2_32、IPHLPAPI、KERNEL32、dbghelp、SHELL32 和 bcrypt。样本 SHA-256 为 `b871f0bc4ef8a144f4fcfe99045f5103262a82bb736a3608384ddc1066521b7d`。
 
 该记录仅适用于这个样本。发布其他二进制时，核对相应构建的链接映射与动态依赖（Linux 可用 `readelf -d`，macOS 可用 `otool -L`）。仅查动态库不能排除静态链接。若引入其他组件，先复核其许可并补齐材料。

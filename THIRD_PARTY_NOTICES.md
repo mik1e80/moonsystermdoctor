@@ -1,5 +1,7 @@
 # 第三方声明
 
+Linux x64 的 Native Release CLI 包含 simdutf。版权为 Copyright 2021 The simdutf authors。完整 MIT 许可随包保存在 [licenses/MOONBIT-SDK-CREDITS.md](licenses/MOONBIT-SDK-CREDITS.md) 末尾。其他平台的构建也附带这份声明。
+
 - [MoonBit async 0.22.5](https://github.com/moonbitlang/async) （Apache-2.0）作为模块依赖提供异步 I/O 与运行时。
 - [MoonBit x 0.5.7](https://github.com/moonbitlang/x) （Apache-2.0）提供依赖快照校验所用的 SHA-256。
 - [MoonBit core](https://github.com/moonbitlang/core) （Apache-2.0）来自 MoonBit 工具链。

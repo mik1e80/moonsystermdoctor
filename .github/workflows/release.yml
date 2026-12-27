@@ -50,7 +50,19 @@ jobs:
           fi > _build/links.txt
           nm "$exe" > _build/symbols.txt
           test -s _build/symbols.txt
-          if grep -Ei 'libtcc|tcc_new|binaryen|simdutf' _build/links.txt _build/symbols.txt; then
+          if grep -Eiq 'simdutf' _build/links.txt _build/symbols.txt; then
+            echo 'simdutf detected: verifying the archived SDK notice and full MIT text' | tee -a _build/links.txt
+            tar -xOzf _build/doctor.tar.gz licenses/MOONBIT-SDK-CREDITS.md | tr -d '\r' > _build/credits.txt
+            expected=7c60a54ee90099da44c35e4f4830c6cf32470f4749f0b508f4d98d592fece99a
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              echo "$expected  _build/credits.txt" | shasum -a 256 -c
+            else
+              echo "$expected  _build/credits.txt" | sha256sum -c
+            fi
+          else
+            echo 'No named simdutf references detected' | tee -a _build/links.txt
+          fi
+          if grep -Ei 'libtcc|tcc_new|binaryen' _build/links.txt _build/symbols.txt; then
             echo "Review optional SDK component redistribution before distributing this build"
             exit 1
           fi
