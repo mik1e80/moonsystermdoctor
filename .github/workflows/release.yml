@@ -35,6 +35,33 @@ jobs:
       - run: moon build --target native --release --deny-warn cmd/doctor
       - run: moon run scripts/verify_quality.mbtx
       - run: moon run scripts/package_cli.mbtx
+      - name: Record linked libraries and symbols for the exact release binary
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=_build/native/release/build/cmd/doctor/doctor.exe
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 "$exe"
+            otool -L "$exe"
+          else
+            sha256sum "$exe"
+            readelf -d "$exe"
+          fi > _build/links.txt
+          nm "$exe" > _build/symbols.txt
+          test -s _build/symbols.txt
+          if grep -Ei 'libtcc|tcc_new|binaryen|simdutf' _build/links.txt _build/symbols.txt; then
+            echo "Review optional SDK component redistribution before distributing this build"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && runner.os != 'Windows'
+        with:
+          name: link-review-${{ matrix.os }}
+          path: |
+            _build/links.txt
+            _build/symbols.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moon-system-doctor-${{ matrix.os }}
