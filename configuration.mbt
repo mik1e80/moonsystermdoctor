@@ -236,12 +236,7 @@ pub fn configuration_rule(
         if @async.is_being_cancelled() {
           raise err
         }
-        return finding(
-          Error,
-          "config_access",
-          "Cannot safely read configuration",
-          remediation="Check path, size, symlinks, and read permissions",
-        )
+        return read_failure(err, "config_access")
       }
     }
     validate_configuration(text, schema)

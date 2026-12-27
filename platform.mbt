@@ -131,7 +131,9 @@ pub impl Platform for MockPlatform with fn read_text(self, path, limit) {
   match self.files.get(path) {
     None => raise DoctorError("mock file is absent")
     Some(text) => {
-      validate_input(text, max_bytes=limit)
+      if @utf8.encode(text).length() > limit {
+        raise DoctorError("file exceeds size limit")
+      }
       text
     }
   }
