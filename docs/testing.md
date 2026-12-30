@@ -39,7 +39,7 @@ Native、JS 和 Wasm GC 的 `condition_test.mbt` 验证配置加载时计入所�
 
 ## 当前分支的发布前检查
 
-在干净检出中按 [发布流程](releasing.md) 构建 Release CLI。`moon run scripts/verify_quality.mbtx` 覆盖 PATH、前置阻塞、配置约束和未知指标。`moon run scripts/package_cli.mbtx` 要求固定编译器，检查提交、版本、许可文件和摘要，并解压执行 CLI。打包成功不能证明注册表已更新。
+先在干净检出运行 `python -B scripts/capture_release_evidence.py` 生成带摘要的构建记录，再按 [发布流程](releasing.md) 构建 Release CLI。`moon run scripts/verify_quality.mbtx` 覆盖 PATH、前置阻塞、配置约束和未知指标。`moon run scripts/package_cli.mbtx` 要求固定编译器，检查提交、版本、许可文件和摘要，并解压执行 CLI。打包成功不能证明注册表已更新。
 
 Mooncakes 已发布 0.1.3，默认工具检查接受 `moonc 1.0.0-rc1`。用 RC1 复核时，在构建 Debug CLI 后执行 `moon run scripts/verify_cli.mbtx`。旧版差异见 [版本策略](../README.md#预发布版本与候选包)。提交前用固定 SDK 执行 `moon info --target native`，避免混入不同编译器生成的接口格式差异。
 

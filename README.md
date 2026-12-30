@@ -6,7 +6,11 @@ MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖�
 
 仓库地址保留 `moonsystermdoctor` 的既有拼写；产品名为 MoonSystemDoctor，模块名为 `mik1e80/moonsystemdoctor`。
 
+
 本分支新增功能请从源码运行。Mooncakes 0.1.3 不包含本轮新增的本地模块观测、传递依赖分析、扩展工具和报告对比。参见[项目接入与故障复现](docs/integration.md)及[性能基准](benchmarks/README.md)。
+
+**安装入口：** [Mooncakes 包主页](https://mooncakes.io/docs/mik1e80/moonsystemdoctor) · [源码与候选包工作流](https://github.com/mik1e80/moonsystermdoctor/actions/workflows/release.yml)。当前源码为待验证的 0.1.4 候选；已知公开版本为 0.1.3。候选源码不等同于已发布的注册表包。
+
 
 ## 已实现
 
@@ -21,12 +25,12 @@ MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖�
 | 网络与资源 | 显式授权的 DNS/TCP、CPU 数、内存总量和可用量、目录所在磁盘空间、当前进程 ID |
 | 报告与 CLI | Text/JSON/Markdown、敏感证据脱敏、profile/category/config、稳定退出码 |
 
-资源计数器使用一个小型 C 系统接口文件；规则、解析、版本判断、调度、CLI、报告和验证脚本均为 MoonBit。
+Native 层的三个小型 C 接口文件分别负责系统资源计数（system.c）、根目录限制下的同一文件句柄读取（rooted_read.c）和版本探测进程的生命周期管理（version_process.c）；规则、解析、版本判断、调度、CLI 和报告均为 MoonBit。Python 只用于候选发布的构建证据采集，不是运行时依赖。
 平台验证范围见 [兼容性](docs/compatibility.md)，安全限制见 [安全模型](docs/security.md)。
 
 ## 快速开始
 
-需要 MoonBit 编译器 `0.10.17+d971670cd`（本仓库固定验证版本）、Native C 编译器及 Git。CI 使用相同版本，不自动升级本机工具链。
+需要 MoonBit 编译器 `1.0.0-rc1+3c0520448`（本仓库固定验证版本）、Native C 编译器及 Git。CI 使用相同版本，不自动升级本机工具链。
 
 ```sh
 git clone https://github.com/mik1e80/moonsystermdoctor.git
@@ -68,7 +72,7 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-下面的最小示例使用 0.1.3，与仓库的 `examples/basic` 使用相同的包别名和直接依赖。
+下面的最小示例安装已知公开版本 0.1.3（不是当前候选源码）。也可在本仓库直接运行 `moon run --target native examples/basic` 和 `moon run --target native examples/custom_rule` 测试当前检出。0.1.4 只有在发布后才可把下方依赖版本改成 0.1.4。
 
 在新目录建立 `moon.mod`。
 
@@ -133,7 +137,7 @@ moon run examples/custom_rule
 
 ## 验证与文档
 
-默认 CI 运行三平台的关键测试和 CLI 验证。完整 Native 测试可从 Actions 单独启用。具体命令和证据见 [测试说明](docs/testing.md)。
+候选源码的 CI 配置要求三平台定向 Native 测试、CLI 与宿主加固验证；JS/Wasm GC 仅为定向纯逻辑验证。发布工作流单独验证三平台候选包。工作流配置本身不代表已经通过，核对 [验收证据](docs/acceptance.md)。具体命令和证据见 [测试说明](docs/testing.md)。
 
 - [架构](docs/architecture.md) · [功能边界](docs/scope.md) · [规则格式与扩展](docs/rule-format.md)
 - [安全模型](docs/security.md) · [兼容性](docs/compatibility.md) · [实施映射](docs/implementation.md)

@@ -54,20 +54,11 @@ async fn tcp_probe(host : String, port : Int32) -> @doctor.Finding {
   if !valid_hostname(host) || port < 1 || port > 65535 {
     return @doctor.finding(Error, "network_target", "Invalid TCP target")
   }
-  let address = @socket.Addr::resolve(host, port~) catch {
-    err => {
-      if @async.is_being_cancelled() {
-        raise err
-      }
-      return @doctor.finding(
-        Failed,
-        "dns_failure",
-        "TCP target could not be resolved",
-      )
-    }
-  }
   try {
-    let connection = @socket.Tcp::connect(address)
+    // async's multi-address connector starts staggered IPv4/IPv6 attempts
+    // from one resolution and closes losing connections. Keep it inside the
+    // single rule deadline: retries never receive a fresh timeout.
+    let connection = @socket.Tcp::connect_to_host(host[:], port~)
     defer connection.close()
     @doctor.finding(
       Passed,
@@ -78,6 +69,13 @@ async fn tcp_probe(host : String, port : Int32) -> @doctor.Finding {
     err => {
       if @async.is_being_cancelled() {
         raise err
+      }
+      if err is @socket.ResolveHostnameError(_) {
+        return @doctor.finding(
+          Failed,
+          "dns_failure",
+          "TCP target could not be resolved",
+        )
       }
       let reason = match err {
         @os_error.OSError(_) as error if error.is_ECONNREFUSED() =>

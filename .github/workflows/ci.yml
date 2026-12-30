@@ -22,8 +22,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
-          version: '0.10.17+d971670cd'
-          core-version: '0.10.17+d971670cd'
+          version: '1.0.0-rc1+3c0520448'
+          core-version: '1.0.0-rc1+3c0520448'
       - run: moon version --all
       - run: moon update
       - run: moon check --target native --deny-warn
@@ -68,8 +68,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
-          version: '0.10.17+d971670cd'
-          core-version: '0.10.17+d971670cd'
+          version: '1.0.0-rc1+3c0520448'
+          core-version: '1.0.0-rc1+3c0520448'
       - run: moon update
       - run: moon test --target js version_test.mbt report_test.mbt condition_test.mbt config_test.mbt configuration_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt
       - run: moon test --target wasm-gc version_test.mbt report_test.mbt condition_test.mbt config_test.mbt configuration_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt
@@ -85,8 +85,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
-          version: '0.10.17+d971670cd'
-          core-version: '0.10.17+d971670cd'
+          version: '1.0.0-rc1+3c0520448'
+          core-version: '1.0.0-rc1+3c0520448'
       - run: moon update
       - run: moon check --target native --deny-warn
       - run: moon fmt --check

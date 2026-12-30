@@ -12,7 +12,7 @@ fn read_failure(err : Error, fallback : String) -> Finding {
       ("file_invalid_encoding", "Save the input as UTF-8")
     DoctorError(
       "symbolic links are not allowed"
-      | "reparse points are not allowed"
+      | "reparse points are not allowed",
     ) =>
       (
         "file_link_denied", "Use a regular file without links under the diagnostic root",
