@@ -73,7 +73,15 @@ async fn main {
   check_metadata(core+"/moon.mod", "moonbitlang/core", "0.10.17+d971670cd")
   check_metadata(async_pkg+"/moon.mod", "moonbitlang/async", "0.22.5")
   check_metadata(x_pkg+"/moon.mod", "moonbitlang/x", "0.5.7")
+  let binary_hash = digest(binary)
+  let evidence = @fs.read_file("_build/release-evidence.txt")
+  let evidence_lines = evidence.text().split("\n").map(line => line.trim().to_owned()).collect()
+  if !evidence_lines.contains("source=\{sha}") ||
+    !evidence_lines.contains("binary_sha256=\{binary_hash}") {
+    fail("Release evidence does not match the source and binary")
+  }
   let sources = [
+    ("_build/release-evidence.txt", "RELEASE-EVIDENCE.txt"),
     ("LICENSE", "LICENSE"),
     ("NOTICE", "NOTICE"),
     ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),

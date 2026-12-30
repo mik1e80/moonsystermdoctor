@@ -13,7 +13,7 @@
 
 依赖许可依据包括 `moonbitlang/x@0.5.7` 的 `moon.mod` 中的 `license = "Apache-2.0"`，以及 `moonbitlang/async@0.22.5` 的模块声明和 LICENSE。`moonbitlang/x` 的 SHA-256 实现源文件声明 Copyright 2025 International Digital Economy Academy、Apache-2.0；该版本注册表包没有独立 LICENSE 文件，归档中的项目 `LICENSE` 提供相同的 Apache-2.0 完整许可证文本。
 
-候选 CLI 发布包包含固定 SDK 的 `SDK-CREDITS.md`、`MOONBIT-CORE-LICENSE` 和 `MOONBIT-CORE-NOTICE`（含 core 的第三方声明），以及 async 的 `MOONBIT-ASYNC-LICENSE` 和三个依赖的 `MOONBIT-*-METADATA`。SDK 和 MoonBit 依赖材料直接取自构建使用的固定 SDK 和依赖安装目录，打包时核对版本与许可声明；另将仓库内上述两份已核实的 `MIMALLOC-LICENSE`、`LIBBACKTRACE-NOTICE` 纳入候选包。所有材料均纳入 SHA-256 清单。
+候选 CLI 发布包包含固定 SDK 的 `SDK-CREDITS.md`、`MOONBIT-CORE-LICENSE` 和 `MOONBIT-CORE-NOTICE`（含 core 的第三方声明），以及 async 的 `MOONBIT-ASYNC-LICENSE` 和三个依赖的 `MOONBIT-*-METADATA`。SDK 和 MoonBit 依赖材料直接取自构建使用的固定 SDK 和依赖安装目录，打包时核对版本与许可声明；另将仓库内上述两份已核实的 `MIMALLOC-LICENSE`、`LIBBACKTRACE-NOTICE` 纳入候选包。所有材料均纳入 SHA-256 清单。候选包同时保留 RELEASE-EVIDENCE.txt，含实际构建日志、计划中的链接命令（dry-run）、动态依赖及二进制摘要；此证据不替代逐平台的静态链接及许可审查。
 
 固定 SDK 的 CREDITS.md 列出 wasm-opt（Binaryen，Apache-2.0）、tcc（LGPL-2.1）和 simdutf（MIT）。该清单描述 SDK 的可选组件，并非 CLI 实际链接组件的证明；归档保留其完整原文，包括 simdutf 的 MIT 版权和许可证条款。发布者应按目标平台的实际构建参数、二进制动态依赖及静态链接证据核查 CLI 所含组件，如发现其他内容须补齐相应许可材料；不能仅凭 SDK 清单推定 tcc 或 wasm-opt 已链接或未链接。
 
