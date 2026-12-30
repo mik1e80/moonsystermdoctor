@@ -10,7 +10,7 @@ CLI options → Configuration → Registry::plan → Registry::run → render_re
                                   MockPlatform / native.Host
 ```
 
-根包拥有公开模型、规则、调度、版本、配置、安全和报告 API。`cli` 包仅解析参数，`cmd/doctor` 连接 Native 宿主。`native` 包使用 async 0.22.5 的文件、进程、DNS/TCP 接口。`system.c` 提供只读计数器，`rooted_read.c` 提供基于文件句柄的有界读取。
+根包拥有公开模型、规则、调度、版本、配置、安全和报告 API。`cli` 包仅解析参数，`cmd/doctor` 连接 Native 宿主。`native` 包使用 async 0.22.5 的文件、进程、DNS/TCP 接口。`system.c` 提供只读计数器，`rooted_read.c` 提供基于文件句柄的有界读取，`version_process.c` 管理固定版本查询的进程生命周期与输出读取。
 
 `Platform` 提供事实快照、探测和有界文本读取。规则引擎不读取环境或文件；Mock 不进行真实 I/O。观察与判断区分：工具必须实际执行固定版本命令，文件必须完成权限查询，缺少能力明确 Unsupported。
 

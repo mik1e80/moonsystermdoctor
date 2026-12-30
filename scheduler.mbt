@@ -113,9 +113,9 @@ pub fn Registry::plan(
 }
 
 ///|
-pub struct Cancellation {
-  priv mut cancelled : Bool
-  priv changed : @cond_var.Cond
+struct Cancellation {
+  mut cancelled : Bool
+  changed : @cond_var.Cond
 }
 
 ///|

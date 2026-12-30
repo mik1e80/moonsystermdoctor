@@ -1,17 +1,18 @@
 # 关键测试
 
-默认 CI 按文件运行关键测试。Windows 作业还使用 Test-Json 对照 docs/report.schema.json 校验 CLI 产生的 JSON。进程测试用原生辅助程序启动子进程，先确认直接运行时父进程退出后子进程仍能写出标记，再验证 Doctor 下该标记没有出现。Windows 还覆盖长路径根目录和受信工具目录。需要完整 Native 测试时，在 Actions 的 Focused diagnostic verification 中手动启用 `full_native`，分别在 Windows 和 Ubuntu 执行。
+当前候选 CI 配置要求各 Native 平台完整测试；保留按文件命令用于定位回归。Windows 作业还使用 Test-Json 对照 docs/report.schema.json 校验 CLI 产生的 JSON。进程测试用原生辅助程序启动子进程，先确认直接运行时父进程退出后子进程仍能写出标记，再验证 Doctor 下该标记没有出现。Windows 还覆盖长路径根目录和受信工具目录。完整 Native 测试在 Ubuntu、Windows 和 macOS 默认执行，不再依赖手动开关。
 
 ```sh
 moon check --target native --deny-warn
 moon fmt --check
+moon test --target native --deny-warn
 moon test --target native --deny-warn scheduler_test.mbt scheduler_concurrency_test.mbt environment_test.mbt config_test.mbt configuration_test.mbt config_constraints_test.mbt dependency_snapshot_test.mbt report_test.mbt security_test.mbt remediation_test.mbt version_test.mbt
 moon test --target native --deny-warn native/filesystem_test.mbt native/writable_test.mbt native/toolchain_test.mbt native/toolchain_wbtest.mbt native/network_test.mbt native/resources_test.mbt native/boundary_test.mbt native/environment_wbtest.mbt cli/options_test.mbt
 moon build --target native --deny-warn cmd/doctor
 moon run scripts/verify_cli.mbtx
 ```
 
-调度验证覆盖依赖环、错误隔离、超时、并发槽位复用和 4,096 条规则的依赖链。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。CLI 脚本验证退出码 0/1/2、JSON 和未完成运行判定，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
+调度验证覆盖依赖环、错误隔离、超时、并发槽位复用和 4,096 条规则的依赖链。宿主验证覆盖有界文件读取、真实版本命令、loopback 连接和资源读数。TCP 回归分别绑定 IPv4、IPv6 loopback 并以 `localhost` 连接，验证默认禁止网络及多地址回退；所有解析和 TCP 测试目标均为本机或在格式校验阶段拒绝的无效输入。CLI 脚本验证退出码 0/1/2、JSON 和未完成运行判定，并将结果保存到 `_build/evidence/cli.json`。远程工作流按平台上传这份证据。
 
 JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照相关的六个测试文件，具体执行范围由各后端支持的测试类型决定。平台结论和 CI 记录见 [兼容性](compatibility.md)。
 
@@ -30,7 +31,7 @@ JS 与 Wasm GC 工作流选择版本、报告、配置、依赖快照相关的�
 
 ## 当前分支的发布前检查
 
-在干净检出中按 [发布流程](releasing.md) 构建 Release CLI。`moon run scripts/verify_quality.mbtx` 覆盖 PATH、前置阻塞、配置约束和未知指标。`moon run scripts/package_cli.mbtx` 要求固定编译器，检查提交、版本、许可文件和摘要，并解压执行 CLI。打包成功不能证明注册表已更新。
+在干净检出中按 [发布流程](releasing.md) 构建 Release CLI。`moon run scripts/verify_quality.mbtx` 覆盖 PATH、前置阻塞、配置约束和未知指标。发布时先运行 `python scripts/capture_release_evidence.py` 生成本次构建和链接证据，再运行 `moon run scripts/package_cli.mbtx`。后者要求固定编译器，检查提交、二进制摘要、版本、许可文件和摘要，并解压执行 CLI。打包成功不能证明注册表已更新。
 
 用 RC1 复核默认工具链时，在构建 Debug CLI 后执行 `moon run scripts/verify_cli.mbtx`。当前源码应接受 `moonc 1.0.0-rc1`。注册表 0.1.2 的默认检查可能返回 `tool_version`，详见 [版本策略](../README.md#预发布版本与候选包)。提交前用固定 SDK 执行 `moon info --target native`，避免混入不同编译器生成的接口格式差异。
 
