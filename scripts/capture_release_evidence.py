@@ -6,7 +6,7 @@ import platform
 import shutil
 import subprocess
 
-PIN = "v1.0.0-rc1+3c0520448 "
+PIN = "v1.0.0-rc3+59b6157b9 "
 BINARY = Path("_build/native/release/build/cmd/doctor/doctor.exe")
 EVIDENCE = Path("_build/release-evidence.txt")
 

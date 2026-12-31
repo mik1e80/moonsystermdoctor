@@ -1,7 +1,7 @@
 name: Build release candidates
 on:
   push:
-    branches: [main]
+    branches: [main, fix/acceptance-20261231-final-mik1e80]
   pull_request:
   workflow_dispatch:
 env:
@@ -21,10 +21,7 @@ jobs:
         with:
           ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
-      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
-        with:
-          version: '1.0.0-rc1+3c0520448'
-          core-version: '1.0.0-rc1+3c0520448'
+      - uses: ./.github/actions/moonbit
       - run: moon update
       - run: python -B scripts/test_capture_release_evidence.py
       - name: Enable MSVC link map for Windows
@@ -133,11 +130,11 @@ jobs:
           binary_digest=$(grep -E "^[0-9a-f]{64}  doctor\.exe$" SHA256SUMS | cut -d " " -f 1)
           grep -Fx "binary_sha256=$binary_digest" RELEASE-EVIDENCE.txt
           grep -Fx "platform=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" BUILD.txt
-          grep -F 'compiler=v1.0.0-rc1+3c0520448 ' BUILD.txt
+          grep -F 'compiler=v1.0.0-rc3+59b6157b9 ' BUILD.txt
           version=$(./doctor.exe version | tr -d '\r')
           echo "$version"
           grep -Fx "version=$version" BUILD.txt
-          test "$version" = "MoonSystemDoctor 0.1.4"
+          test "$version" = "MoonSystemDoctor 0.1.5"
           ./doctor.exe rules list | grep -F 'toolchain.moon'
           echo '{"schema_version":1,"rules":[{"id":"host","type":"platform"}]}' > smoke.json
           ./doctor.exe check --config smoke.json --require-complete --format json > report.json

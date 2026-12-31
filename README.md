@@ -7,7 +7,9 @@ MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖�
 仓库地址保留 `moonsystermdoctor` 的既有拼写；产品名为 MoonSystemDoctor，模块名为 `mik1e80/moonsystemdoctor`。
 
 
-0.1.4 新增本地模块观测、传递依赖分析、扩展工具和报告对比。参见[项目接入与故障复现](docs/integration.md)及[性能基准](benchmarks/README.md)。
+0.1.5 候选升级至 RC3，固定校验 SDK 和 Core 归档，并扩大默认 Native CI 至全量测试。发布状态见[验收证据](docs/acceptance.md)。
+
+历史 0.1.4 新增本地模块观测、传递依赖分析、扩展工具和报告对比。参见[项目接入与故障复现](docs/integration.md)及[性能基准](benchmarks/README.md)。
 
 **安装入口：** [Mooncakes 包主页](https://mooncakes.io/docs/mik1e80/moonsystemdoctor) · [源码与候选包工作流](https://github.com/mik1e80/moonsystermdoctor/actions/workflows/release.yml)。使用 `moon view mik1e80/moonsystemdoctor` 核对注册表版本。
 
@@ -30,7 +32,7 @@ Native 层的三个小型 C 接口文件分别负责系统资源计数（system.
 
 ## 快速开始
 
-需要 MoonBit 编译器 `1.0.0-rc1+3c0520448`（本仓库固定验证版本）、Native C 编译器及 Git。CI 使用相同版本，不自动升级本机工具链。
+需要 MoonBit 编译器 `1.0.0-rc3+59b6157b9`（本仓库固定验证版本）、Native C 编译器及 Git。CI 使用相同版本，不自动升级本机工具链。
 
 ```sh
 git clone https://github.com/mik1e80/moonsystermdoctor.git
@@ -72,7 +74,7 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-下面的最小示例安装0.1.4。也可在本仓库直接运行 `moon run --target native examples/basic` 和 `moon run --target native examples/custom_rule` 测试当前检出。
+下面的最小示例安装已发布的 0.1.4；0.1.5 正式发布后应安装对应新版本，并从全新目录独立验证。也可在本仓库直接运行 `moon run --target native examples/basic` 和 `moon run --target native examples/custom_rule` 测试当前检出。
 
 在新目录建立 `moon.mod`。
 

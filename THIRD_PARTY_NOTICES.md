@@ -5,7 +5,7 @@
 - [MoonBit core](https://github.com/moonbitlang/core) 和固定 SDK 的 Native 运行时（Apache-2.0，运行时源文件声明 Copyright 2025–2026 International Digital Economy Academy）来自 MoonBit 工具链。
 - [mimalloc v2.1.7](https://github.com/microsoft/mimalloc/tree/v2.1.7)（MIT）。固定 SDK 的 Linux x86_64 Native Release 构建中观察到 `mi_malloc` 等静态符号；`mi_version` 的返回值为 217，与上游 v2.1.7 `MI_MALLOC_VERSION` 一致。`licenses/MIMALLOC-LICENSE` 为该上游版本的原始完整 [LICENSE](https://github.com/microsoft/mimalloc/blob/v2.1.7/LICENSE)。版本数值匹配并非 SDK 内部源代码提交证明。
 - [libbacktrace](https://github.com/ianlancetaylor/libbacktrace)（BSD-3-Clause）。Linux Release 构建计划列出固定 SDK 的 `libbacktrace.a` 链接输入；这不证明该归档的特定对象最终保留。`licenses/LIBBACKTRACE-NOTICE` 原样保存固定 SDK 的 `include/backtrace.h` 版权及许可条款，保守随包分发。
-- [setup-moonbit](https://github.com/hustcer/setup-moonbit) （MIT）在 CI 中安装工具链。
+- 历史 CI 使用 [setup-moonbit](https://github.com/hustcer/setup-moonbit) （MIT）；0.1.5 候选 CI 严格验证来自 MoonBit 官方分发服务器的 RC3 SDK 和 Core 归档 SHA-256 后安装，不运行可变安装脚本。
 - [actions/checkout](https://github.com/actions/checkout)、[actions/upload-artifact](https://github.com/actions/upload-artifact) 和 [actions/download-artifact](https://github.com/actions/download-artifact)（MIT）用于检出源码、上传和下载产物。CI 和发布工作流均使用完整提交 SHA。
 - [Flutter doctor](https://github.com/flutter/flutter) （BSD-3-Clause）和 [Homebrew doctor](https://github.com/Homebrew/brew) （BSD-2-Clause）提供设计参考。本项目未移植这两个项目的实现代码。
 

@@ -1,6 +1,6 @@
 name = "mik1e80/moonsystemdoctor"
 
-version = "0.1.4"
+version = "0.1.5"
 
 readme = "README.md"
 

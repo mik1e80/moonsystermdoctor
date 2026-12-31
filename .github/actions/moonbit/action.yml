@@ -1,0 +1,53 @@
+name: Install MoonBit RC3
+description: Verify pinned MoonBit and Core archives before installation
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $true
+        $version = '1.0.0-rc3%2B59b6157b9'
+        $base = 'https://cli.moonbitlang.com'
+        $coreHash = '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8'
+        $ext = 'tar.gz'
+        switch ("$env:RUNNER_OS-$env:RUNNER_ARCH") {
+          'Linux-X64' {
+            $platform = 'linux-x86_64'
+            $sdkHash = '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74'
+          }
+          'macOS-ARM64' {
+            $platform = 'darwin-aarch64'
+            $sdkHash = 'a9cd546ac6b2580eb84a897d47e4796089521678b9ff52c2a1f753619238bcda'
+          }
+          'Windows-X64' {
+            $platform = 'windows-x86_64'
+            $ext = 'zip'
+            $sdkHash = '185e2d51d0e8f64fbd08b78927f5f3ef10c88b7207adcb3771ecd3222edae1b2'
+            $coreHash = 'c296c4cc51ad9f683c655687c7675af5aee628d781f499fe08b64330d9dc01ff'
+          }
+          default { throw 'No audited SDK for this runner' }
+        }
+        $sdk = Join-Path $env:RUNNER_TEMP "sdk.$ext"
+        $core = Join-Path $env:RUNNER_TEMP "core.$ext"
+        curl -fsSL --retry 3 "$base/binaries/$version/moonbit-$platform.$ext" -o $sdk
+        curl -fsSL --retry 3 "$base/cores/core-$version.$ext" -o $core
+        if ((Get-FileHash $sdk).Hash -ne $sdkHash) { throw "SDK checksum mismatch for $platform" }
+        if ((Get-FileHash $core).Hash -ne $coreHash) { throw 'Core checksum mismatch' }
+        $env:MOON_HOME = Join-Path $HOME '.moon'
+        New-Item -ItemType Directory -Force $env:MOON_HOME | Out-Null
+        tar -xf $sdk -C $env:MOON_HOME
+        tar -xf $core -C "$env:MOON_HOME/lib"
+        $bin = Join-Path $env:MOON_HOME 'bin'
+        if (!$IsWindows) {
+          Get-ChildItem $bin -File | ForEach-Object { chmod +x $_.FullName }
+          chmod +x "$bin/internal/tcc"
+        }
+        $env:PATH = $bin + [IO.Path]::PathSeparator + $env:PATH
+        $versions = moon version --all
+        $versions
+        if (!($versions -match '^moonc v1\.0\.0-rc3\+59b6157b9 ')) { throw 'Unexpected compiler' }
+        moon -C "$env:MOON_HOME/lib/core" bundle --warn-list -a --all
+        moon -C "$env:MOON_HOME/lib/core" bundle --warn-list -a --target wasm-gc --quiet
+        $bin >> $env:GITHUB_PATH
+        "MOON_HOME=$env:MOON_HOME" >> $env:GITHUB_ENV

@@ -24,7 +24,7 @@ async fn digest(path : String) -> String {
 async fn sdk_root() -> String {
   let report = command("moon", ["version", "--all"])
   for row in report.split("\n") {
-    if row.has_prefix("moonc v1.0.0-rc1+3c0520448 ") {
+    if row.has_prefix("moonc v1.0.0-rc3+59b6157b9 ") {
       guard row.split_once(") ") is Some((_, executable)) else {
         fail("Cannot locate pinned MoonBit SDK from moon version --all")
       }
@@ -60,7 +60,7 @@ async fn main {
     fail("Expected a clean checkout at the requested commit")
   }
   let compiler = command("moonc", ["-v"])
-  if !compiler.has_prefix("v1.0.0-rc1+3c0520448 ") { fail("Unexpected compiler") }
+  if !compiler.has_prefix("v1.0.0-rc3+59b6157b9 ") { fail("Unexpected compiler") }
   let moon = command("moon", ["version"])
   let platform = match @async.platform { Linux => "linux"; Windows => "windows"; MacOS => "macos" }
   let stage = "_build/cli-stage"
@@ -76,7 +76,7 @@ async fn main {
   let core = sdk+"/lib/core"
   let async_pkg = ".mooncakes/moonbitlang/async"
   let x_pkg = ".mooncakes/moonbitlang/x"
-  check_metadata(core+"/moon.mod", "moonbitlang/core", "1.0.0-rc1+3c0520448")
+  check_metadata(core+"/moon.mod", "moonbitlang/core", "1.0.0-rc3+59b6157b9")
   check_metadata(async_pkg+"/moon.mod", "moonbitlang/async", "0.22.5")
   check_metadata(x_pkg+"/moon.mod", "moonbitlang/x", "0.5.7")
   let binary_hash = digest(binary)
