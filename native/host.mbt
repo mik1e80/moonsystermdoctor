@@ -154,6 +154,11 @@ async fn Host::resolve(self : Host, relative : String) -> String? {
         if @async.is_being_cancelled() {
           raise err
         }
+        match err {
+          @os_error.OSError(_) as os if os.is_EACCES() =>
+            raise @doctor.DoctorError("access denied")
+          _ => ()
+        }
         if !@fs.exists(current) {
           return None
         }
@@ -201,12 +206,23 @@ pub async fn Host::read(
     buffer.length(),
   )
   if used < 0 {
+    // Recheck via the existing root-scoped probe for actionable diagnostics.
+    // An access check never grants permission to retry the failed read.
+    let probe = self.file_probe(relative, Read, expected=RegularFile)
+    match probe.code {
+      "file_permission" => raise @doctor.DoctorError("access denied")
+      "file_missing" => raise @doctor.DoctorError("file is missing")
+      "path_kind" => raise @doctor.DoctorError("special files are not allowed")
+      _ => ()
+    }
     raise @doctor.DoctorError("file could not be safely opened or read")
   }
   if used > limit {
     raise @doctor.DoctorError("file exceeds size limit")
   }
-  @utf8.decode(Bytes::makei(used, i => buffer[i]))
+  @utf8.decode(Bytes::makei(used, i => buffer[i])) catch {
+    _ => raise @doctor.DoctorError("invalid UTF-8 file")
+  }
 }
 
 ///|

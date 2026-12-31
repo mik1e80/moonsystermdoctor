@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {"id":"project","type":"filesystem","path":"moon.mod","access":"read","kind":"file"},
+    {"id":"compiler","type":"tool","tool":"moonc","constraint":">=0.10.7"},
+    {"id":"async","type":"dependency","package":"moonbitlang/async","constraint":"^0.22.5","module_file":".mooncakes/moonbitlang/async/moon.mod","source":"module_file","dependencies":["project"]},
+    {"id":"policy","type":"environment","key":"PROJECT_MODE","expected":"ci"},
+    {"id":"prepare","type":"platform","dependencies":["async","policy","compiler"]}
+  ],
+  "profiles":{"local":["async","compiler"],"ci":["prepare"]}
+}

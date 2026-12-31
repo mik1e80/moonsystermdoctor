@@ -232,6 +232,7 @@ fn decode_rule(value : Json, platform : &Platform) -> Rule raise DoctorError {
     "dependency" =>
       [
         "package", "constraint", "snapshot", "source", "manifest", "manifest_sha256",
+        "module_file", "transitive",
       ]
     "filesystem" => ["path", "access", "kind"]
     "configuration" => ["path", "fields"]

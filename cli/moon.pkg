@@ -1,4 +1,5 @@
 import {
   "mik1e80/moonsystemdoctor" @doctor,
   "moonbitlang/core/string",
+  "moonbitlang/core/json",
 }

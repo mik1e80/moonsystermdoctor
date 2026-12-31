@@ -1,11 +1,9 @@
 name: Build release candidates
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
-    paths:
-      - '.github/workflows/release.yml'
-      - 'scripts/package_cli.mbtx'
-      - 'scripts/verify_quality.mbtx'
+  workflow_dispatch:
 env:
   SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 permissions:
@@ -25,12 +23,70 @@ jobs:
           persist-credentials: false
       - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
         with:
-          version: '0.10.17+d971670cd'
-          core-version: '0.10.17+d971670cd'
+          version: '1.0.0-rc1+3c0520448'
+          core-version: '1.0.0-rc1+3c0520448'
       - run: moon update
-      - run: moon build --target native --release --deny-warn cmd/doctor
+      - run: python -B scripts/test_capture_release_evidence.py
+      - name: Enable MSVC link map for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"LINK=/MAP:$env:RUNNER_TEMP\doctor.map" >> $env:GITHUB_ENV'
+      - run: python -B scripts/capture_release_evidence.py
+      - name: Review exact binary imports and link inputs
+        shell: pwsh
+        run: |
+          $evidence = Get-Content _build/release-evidence.txt
+          $evidence | Select-String -Pattern '^binary_sha256=|DLL Name:|NEEDED|^\s+/.*dylib|/System/Library/' | Select-Object -Last 45
+          if ($IsWindows) {
+            $map = Get-Content "$env:RUNNER_TEMP/doctor.map" -ErrorAction Stop
+            if (!$map) { throw 'Missing MSVC link map' }
+            $map | Select-String -Pattern 'libruntime:|simdutf|mimalloc|backtrace' | Select-Object -First 10
+            if ($map -match 'libtcc|tcc_new|binaryen') { throw 'Review extra SDK components' }
+            Copy-Item "$env:RUNNER_TEMP/doctor.map" _build/symbols.txt
+          }
       - run: moon run scripts/verify_quality.mbtx
       - run: moon run scripts/package_cli.mbtx
+      - name: Record linked libraries and symbols for the exact release binary
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=_build/native/release/build/cmd/doctor/doctor.exe
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 "$exe"
+            otool -L "$exe"
+          else
+            sha256sum "$exe"
+            readelf -d "$exe"
+          fi > _build/links.txt
+          cat _build/links.txt
+          nm "$exe" > _build/symbols.txt
+          grep -Ei "mimalloc|mi_malloc|backtrace|simdutf" _build/symbols.txt | head -20 || true
+          test -s _build/symbols.txt
+          if grep -Eiq 'simdutf' _build/links.txt _build/symbols.txt; then
+            echo 'simdutf detected: verifying the archived SDK notice and full MIT text' | tee -a _build/links.txt
+            tar -xOzf _build/doctor.tar.gz licenses/MOONBIT-SDK-CREDITS.md | tr -d '\r' > _build/credits.txt
+            expected=7c60a54ee90099da44c35e4f4830c6cf32470f4749f0b508f4d98d592fece99a
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              echo "$expected  _build/credits.txt" | shasum -a 256 -c
+            else
+              echo "$expected  _build/credits.txt" | sha256sum -c
+            fi
+          else
+            echo 'No named simdutf references detected' | tee -a _build/links.txt
+          fi
+          if grep -Ei 'libtcc|tcc_new|binaryen' _build/links.txt _build/symbols.txt; then
+            echo "Review optional SDK component redistribution before distributing this build"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: link-review-${{ matrix.os }}
+          path: |
+            _build/links.txt
+            _build/symbols.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moon-system-doctor-${{ matrix.os }}
@@ -61,11 +117,27 @@ jobs:
           tar -xzf doctor.tar.gz
           "${check[@]}" SHA256SUMS
           test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.md || exit 1
+          test -s licenses/MOONBIT-SDK-CREDITS.md
+          grep -F 'name = "moonbitlang/x"' licenses/moonbitlang-x-0.5.7.mod.txt
+          grep -F 'version = "0.5.7"' licenses/moonbitlang-x-0.5.7.mod.txt
+          grep -F 'license = "Apache-2.0"' licenses/moonbitlang-x-0.5.7.mod.txt
+          for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md SDK-CREDITS.md MIMALLOC-LICENSE LIBBACKTRACE-NOTICE \
+            MOONBIT-CORE-LICENSE MOONBIT-CORE-NOTICE MOONBIT-CORE-METADATA \
+            MOONBIT-ASYNC-LICENSE MOONBIT-ASYNC-METADATA MOONBIT-X-METADATA RELEASE-EVIDENCE.txt; do
+            test -s "$file"
+            grep -E "^[0-9a-f]{64}  $file$" SHA256SUMS
+          done
+          grep -F 'Copyright 2021 The simdutf authors' SDK-CREDITS.md
           grep -Fx "source=$SOURCE_SHA" BUILD.txt
+          grep -Fx "source=$SOURCE_SHA" RELEASE-EVIDENCE.txt
+          binary_digest=$(grep -E "^[0-9a-f]{64}  doctor\.exe$" SHA256SUMS | cut -d " " -f 1)
+          grep -Fx "binary_sha256=$binary_digest" RELEASE-EVIDENCE.txt
           grep -Fx "platform=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" BUILD.txt
-          grep -F 'compiler=v0.10.17+d971670cd ' BUILD.txt
+          grep -F 'compiler=v1.0.0-rc1+3c0520448 ' BUILD.txt
           version=$(./doctor.exe version | tr -d '\r')
+          echo "$version"
           grep -Fx "version=$version" BUILD.txt
+          test "$version" = "MoonSystemDoctor 0.1.4"
           ./doctor.exe rules list | grep -F 'toolchain.moon'
           echo '{"schema_version":1,"rules":[{"id":"host","type":"platform"}]}' > smoke.json
           ./doctor.exe check --config smoke.json --require-complete --format json > report.json

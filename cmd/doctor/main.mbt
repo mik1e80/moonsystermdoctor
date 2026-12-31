@@ -15,7 +15,18 @@ async fn run() -> Int32 {
     }
     _ => ()
   }
-  let host = @native.Host::new(options.root)
+  let host = match options.trusted_tools {
+    Some(dir) => @native.Host::with_trusted_tools(options.root, [dir])
+    None => @native.Host::new(options.root)
+  }
+  if options.comparison is Some((before, after)) {
+    let changes = @cli.compare_reports(
+      host.read(before, limit=1048576),
+      host.read(after, limit=1048576),
+    )
+    println(changes)
+    return if changes == "[]" { 0 } else { 1 }
+  }
   let config = match options.config {
     None => @core.default_configuration(host)
     Some(path) => @core.Configuration::parse(host.read(path), host)

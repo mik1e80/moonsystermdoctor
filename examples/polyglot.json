@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {"id":"node","type":"tool","tool":"node","constraint":">=18.0.0"},
+    {"id":"python","type":"tool","tool":"python3","constraint":">=3.10.0"},
+    {"id":"rust","type":"tool","tool":"rustc","constraint":">=1.70.0"},
+    {"id":"java","type":"tool","tool":"java","constraint":">=17.0.0"},
+    {"id":"go","type":"tool","tool":"go","constraint":">=1.20.0"},
+    {"id":"cmake","type":"tool","tool":"cmake","constraint":">=3.20.0"}
+  ],
+  "profiles":{"node":["node"],"python":["python"],"rust":["rust"],"go":["go"],"java":["java"],"cmake":["cmake"]}
+}

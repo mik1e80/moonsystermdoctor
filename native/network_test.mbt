@@ -33,3 +33,25 @@ async test "network probes are opt-in and TCP reaches a loopback listener" {
     assert_eq(host.inspect(Tcp(target, 80)).code, "network_target")
   }
 }
+
+///|
+async test "TCP hostname tries both IPv4 and IPv6 addresses" {
+  let host = @native.Host::new(".")
+  // Test each loopback family separately: whichever address is preferred
+  // by the resolver, the listener in the other family must also succeed.
+  let ipv4 = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
+  defer ipv4.close()
+  let ipv6 = @socket.TcpServer(@socket.Addr::parse("[::1]:0"), dual_stack=false)
+  defer ipv6.close()
+  let registry = @doctor.Registry::new()
+  for (name, port) in [("v4", ipv4.addr.port()), ("v6", ipv6.addr.port())] {
+    registry.register(
+      @doctor.platform_check(name, "network", host, Tcp("localhost", port)),
+    )
+  }
+  let disabled = registry.run(@doctor.context())
+  assert_true(disabled.iter().all(r => r.finding.code == "network_disabled"))
+  let enabled = registry.run(@doctor.context(allow_network=true), jobs=2)
+  assert_eq(enabled.length(), 2)
+  assert_true(enabled.iter().all(r => r.finding.code == "tcp_connected"))
+}

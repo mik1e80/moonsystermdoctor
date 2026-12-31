@@ -220,6 +220,7 @@ pub fn run_completed(results : Array[DiagnosticResult]) -> Bool {
 ///|
 /// Rendering is deterministic when results and report metadata are supplied.
 /// Known secrets are removed before truncation. Evidence keys are independently redacted.
+/// At most 256 entries per finding are accepted for redaction, 32 are displayed.
 pub fn render_report(
   results : Array[DiagnosticResult],
   format : String,
@@ -232,6 +233,11 @@ pub fn render_report(
     max_bytes < 1 ||
     max_bytes > 67108864 {
     raise DoctorError("invalid report limits")
+  }
+  // Reject oversized inputs before scanning any evidence. Trimming before
+  // redaction could expose a secret copied from an undisplayed entry.
+  if results.any(r => r.finding.evidence.length() > 256) {
+    raise DoctorError("report evidence exceeds 256 entries per finding")
   }
   let summary = summarize(results)
   let coverage = run_coverage(results)

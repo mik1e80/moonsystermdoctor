@@ -36,11 +36,25 @@ fn decode_dependency(
       )
     }
   }
+  let transitive = bool_field(map, "transitive", false)
   if map.get("snapshot") is None {
+    if map.contains("transitive") {
+      raise DoctorError("transitive requires snapshot")
+    }
     if manifest != "" {
       raise DoctorError("manifest verification requires a Moon tree snapshot")
     }
+    if map.contains("module_file") {
+      let path = text_field(map, "module_file")
+      if !safe_relative(path) {
+        raise DoctorError("unsafe module file")
+      }
+      return module_file_rule(base, platform, path, name)
+    }
     return base
+  }
+  if map.contains("module_file") {
+    raise DoctorError("choose module_file or snapshot")
   }
   let path = text_field(map, "snapshot")
   if !safe_relative(path) {
@@ -57,11 +71,7 @@ fn decode_dependency(
             if @async.is_being_cancelled() {
               raise err
             }
-            return finding(
-              Error,
-              "dependency_snapshot_manifest",
-              "The snapshot's project manifest could not be read",
-            )
+            return read_failure(err, "dependency_snapshot_manifest")
           }
         }
         if actual != digest {
@@ -73,31 +83,47 @@ fn decode_dependency(
           )
         }
       }
-      let observed = read_moon_dependency(platform.read_text(path, 65536), name) catch {
+      let content = platform.read_text(path, 65536) catch {
         err => {
           if @async.is_being_cancelled() {
             raise err
           }
+          return read_failure(err, "dependency_snapshot_unreadable")
+        }
+      }
+      let observed = graph_observation(content, name, transitive) catch {
+        DoctorError("conflicting resolved dependencies") =>
+          return finding(
+            Failed,
+            "dependency_resolution_conflict",
+            "Reachable dependencies disagree on version or source",
+            remediation="Inspect the importing modules in moon tree --json and align their constraints",
+          )
+        _ =>
           return finding(
             Error,
-            "dependency_snapshot",
-            "Cannot read or validate Moon tree snapshot",
-            remediation="Export a successful moon tree --json result to a root-relative file",
+            "dependency_snapshot_invalid",
+            "Invalid Moon graph",
+            remediation="Export a successful moon tree --json result again",
           )
-        }
       }
       match observed {
         None =>
           finding(
             Failed,
             "dependency_missing",
-            "Dependency is absent from the Moon graph's direct imports",
+            "Dependency is absent from the selected Moon graph scope",
           )
-        Some((version, kind)) => {
+        Some((version, kind, chain)) => {
           let facts = ctx.facts.copy()
           facts["dependency." + name] = version
           facts["dependency_source." + name] = kind
-          (base.execute)({ ..ctx, facts, })
+          let result = (base.execute)({ ..ctx, facts, })
+          {
+            ..result,
+            evidence: result.evidence +
+            [{ key: "dependency_chain", value: chain, sensitive: false, }],
+          }
         }
       }
     },
@@ -110,6 +136,15 @@ pub fn read_moon_dependency(
   content : String,
   name : String,
 ) -> (String, String)? raise DoctorError {
+  graph_observation(content, name, false).map(v => (v.0, v.1))
+}
+
+///|
+fn graph_observation(
+  content : String,
+  name : String,
+  transitive : Bool,
+) -> (String, String, String)? raise DoctorError {
   validate_input(content)
   let data = @json.parse(content, reject_duplicate_keys=true) catch {
     _ => raise DoctorError("invalid Moon dependency JSON")
@@ -127,14 +162,14 @@ pub fn read_moon_dependency(
   if root < 0 {
     raise DoctorError("missing Moon graph root")
   }
-  let mut seen : (String, String)? = None
+  let graph : Array[Array[Int32]] = Array::makei(modules.length(), _ => [])
   for value in array(required(map, "edges")) {
     let edge = object(value)
     let from = int_field(edge, "from", -1, 0, modules.length() - 1)
     if from < 0 {
       raise DoctorError("missing Moon edge origin")
     }
-    if from == root && text_field(edge, "name") == name {
+    if transitive || (from == root && text_field(edge, "name") == name) {
       let to = int_field(edge, "to", -1, 0, modules.length() - 1)
       if to == root {
         raise DoctorError("Moon graph root cannot import itself")
@@ -143,8 +178,29 @@ pub fn read_moon_dependency(
         raise DoctorError("missing Moon edge target")
       }
       let module_ = object(modules[to])
-      if text_field(module_, "name") != name {
+      if text_field(module_, "name") != text_field(edge, "name") {
         raise DoctorError("Moon edge name differs from its target")
+      }
+      graph[from].push(to)
+    }
+  }
+  let parent = Array::make(modules.length(), -1)
+  parent[root] = root
+  let queue = [root]
+  let mut seen : (String, String, String)? = None
+  let mut index = 0
+  while index < queue.length() {
+    let from = queue[index]
+    index += 1
+    for to in graph[from] {
+      if parent[to] >= 0 {
+        continue
+      }
+      parent[to] = from
+      queue.push(to)
+      let module_ = object(modules[to])
+      if text_field(module_, "name") != name {
+        continue
       }
       let version = text_field(module_, "version")
       Version::parse(version) |> ignore
@@ -152,10 +208,18 @@ pub fn read_moon_dependency(
       if source.trim().is_empty() {
         raise DoctorError("missing dependency source kind")
       }
-      if seen is Some(previous) && previous != (version, source) {
+      if seen is Some(previous) && (previous.0, previous.1) != (version, source) {
         raise DoctorError("conflicting resolved dependencies")
       }
-      seen = Some((version, source))
+      if seen is None {
+        let mut cursor = to
+        let names = []
+        while cursor != root {
+          names.push(text_field(object(modules[cursor]), "name"))
+          cursor = parent[cursor]
+        }
+        seen = Some((version, source, names.rev_iter().collect().join(" -> ")))
+      }
     }
   }
   seen

@@ -32,7 +32,13 @@
 }
 ```
 
-未声明包时返回 `dependency_missing`。规则指定了 `source` 时，观测来源缺失或不匹配均返回 `dependency_source`。指定快照后只采用快照中的版本和来源。CLI 和 `Configuration::context` 保留 `dependency.` 与 `dependency_source.` 两个前缀用于清单，忽略宿主中同名的事实。直接调用库的 `dependency_rule` 仍可手动提供版本事实。
+未声明包时返回 `dependency_missing`。规则要求来源但未提供时返回 `dependency_source_missing`，来源不匹配仍返回 `dependency_source`。指定快照后只采用快照中的版本和来源。CLI 和 `Configuration::context` 保留 `dependency.` 与 `dependency_source.` 两个前缀用于清单，忽略宿主中同名的事实。
+
+指定 `module_file` 可直接读取根目录内已安装模块的 moon.mod.json 或 moon.mod，最多 64 KiB。后者只解析头部的独立字面量 name 和 version 赋值，不解释表达式。模块名必须匹配，来源记为 `module_file`，不能据此断言包来自某个注册表。该选项与快照互斥。
+
+仅快照支持 `transitive: true`，按广度优先遍历可达依赖，证据 `dependency_chain` 记录一条从根的直接依赖开始的最短路径。目标包有多个版本或来源时返回 `dependency_resolution_conflict`。默认只检查直接依赖。无效快照返回 `dependency_snapshot_invalid`，读取失败时优先返回具体文件错误。
+
+配置、快照、清单读取可返回 `file_missing`、`file_permission`、`file_invalid_encoding`、`file_too_large`、`file_link_denied` 或 `path_kind`。无法可靠归因时保留通用读取错误。
 
 在项目根目录运行 `moon tree --json > moon-tree.json` 后，将规则的 `snapshot` 指向 `moon-tree.json`。如需判断快照是否过期，导出时记录 `moon.mod` 或 `moon.mod.json` 的 SHA-256，并在规则中提供根目录相对路径 `manifest` 与 64 位十六进制字符串 `manifest_sha256`。诊断检查根模块的直接依赖。摘要匹配只能说明指定配置文件内容相同，传递依赖和注册表变化应重新导出快照确认。
 

@@ -38,12 +38,20 @@ fn observed_dependency_rule(
           remediation="Inspect the package manager's dependency inventory",
         )
       Some(text) => {
+        if source is Some(_) && !ctx.facts.contains("dependency_source." + name) {
+          return finding(
+            Failed,
+            "dependency_source_missing",
+            "No source was recorded for this dependency",
+            remediation="Supply both version and source in inventory, or export a Moon tree snapshot",
+          )
+        }
         if source is Some(expected) &&
           ctx.facts.get("dependency_source." + name) != Some(expected) {
           return finding(
             Failed,
             "dependency_source",
-            "Dependency source is missing or differs from the expected source",
+            "Dependency source differs from the expected source",
             remediation="Check the declared source against the inventory or Moon tree snapshot",
           )
         }

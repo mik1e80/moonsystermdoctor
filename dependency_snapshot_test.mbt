@@ -30,7 +30,7 @@ async test "explicit inventory checks source and version without relying on host
   for
     (inventory, expected) in [
       ("{}", "dependency_missing"),
-      ("{\"demo/lib\":\"1.2.3\"}", "dependency_source"),
+      ("{\"demo/lib\":\"1.2.3\"}", "dependency_source_missing"),
       (
         "{\"demo/lib\":{\"version\":\"1.2.3\",\"source\":\"local\"}}", "dependency_source",
       ),

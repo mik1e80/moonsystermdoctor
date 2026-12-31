@@ -189,3 +189,49 @@ test "report bounds and identifiers survive secret collisions and excess evidenc
   assert_eq(@moonsystemdoctor.display_text("abcd", limit=2), "ab")
   assert_eq(@moonsystemdoctor.display_text("abcd", limit=0), "")
 }
+
+///|
+test "report rejects excess evidence without losing late secrets" {
+  let entries : Array[@moonsystemdoctor.Evidence] = Array::make(255, {
+    key: "public",
+    value: "copied-secret",
+    sensitive: false,
+  })
+  entries.push({ key: "pwd", value: "copied-secret", sensitive: false, })
+  fn result() -> @moonsystemdoctor.DiagnosticResult {
+    {
+      rule_id: "check",
+      category: "host",
+      severity: High,
+      duration_ms: 1L,
+      finding: @moonsystemdoctor.finding(
+        Failed,
+        "sample",
+        "copied-secret",
+        evidence=entries,
+      ),
+    }
+  }
+  for format in ["json", "markdown", "text"] {
+    let report = @moonsystemdoctor.render_report([result()], format)
+    assert_false(report.contains("copied-secret"))
+    if format == "json" {
+      guard @json.parse(report) is Object(fields) &&
+        fields.get("results") is Some(Array([Object(row)])) &&
+        row.get("evidence") is Some(Array(items)) else {
+        fail("missing evidence")
+      }
+      assert_eq(items.length(), 32)
+    }
+  }
+  entries.push({ key: "token", value: "too-many", sensitive: true, })
+  for format in ["json", "markdown", "text"] {
+    let error = try {
+      ignore(@moonsystemdoctor.render_report([result()], format))
+      None
+    } catch {
+      @moonsystemdoctor.DoctorError(message) => Some(message)
+    }
+    assert_eq(error, Some("report evidence exceeds 256 entries per finding"))
+  }
+}
