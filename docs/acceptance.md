@@ -1,8 +1,12 @@
 # 验收证据与当前候选状态
 
-## 0.1.5 候选
+## 0.1.5 已发布源码模块
 
-基于 0.1.4 主分支后续发布修复，仅迁移 RC3、补齐默认全量验证及版本声明，不删除此前功能或放宽许可检查。候选与注册表历史 0.1.4 不等同。实际通过状态须查询候选精确提交的 Actions 记录；发布后从空目录安装 0.1.5 运行消费者并核对归档摘要。
+[Mooncakes 0.1.5](https://mooncakes.io/docs/mik1e80/moonsystemdoctor) 已于 2026-12-31 14:27:17 UTC（22:27:17 北京时间）发布，非撤回、公开安装可用。对应源码提交 [`08c92ec`](https://github.com/mik1e80/moonsystermdoctor/commit/08c92ec1b13087ba6c77bed66cc4a20fb67dac04)，完整 SHA `08c92ec1b13087ba6c77bed66cc4a20fb67dac04`；公开 ZIP SHA-256 为 `feddab13998867cf01e305b63245fc8f8ee762313938c2e9f8e564971ba52dbf`。
+
+发布源码使用固定 `moonc v1.0.0-rc3+59b6157b9`。同一提交的[完整诊断 CI](https://github.com/mik1e80/moonsystermdoctor/actions/runs/52976597263) 在 Linux、Windows、macOS Native 及可移植目标测试通过；本地 Native 65/65、JS 31/31、Wasm GC 23 通过、8 个标为不支持、0 失败。Linux CLI、宿主加固与 Release 测试通过。公开注册表 ZIP 117 个文件与该提交逐字节一致，独立匿名 Linux RC3 消费者实际下载、严格检查及自定义规则运行成功（`MoonSystemDoctor 0.1.5`、`passed=1`）。这是来源库的验证。
+
+[独立二进制候选工作流](https://github.com/mik1e80/moonsystermdoctor/actions/runs/52976597240) 的三平台构建及 Linux、Windows 下载 smoke 通过；macOS smoke 首次排队取消，复跑仍未完成（截至 2026-12-31 22:29 北京时间）。不宣称整个二进制候选工作流全绿，也未宣称二进制正式发布；其余分发审查边界见 [发布准备](releasing.md)。本页及 README 属于发布后的仓库文档更新，不改变已经发布的 ZIP 或测试对应的源码提交。
 
 ## 历史 0.1.4 证据
 
