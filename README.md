@@ -7,9 +7,9 @@ MoonSystemDoctor 是只读开发环境诊断库与 CLI：把工具链、依赖�
 仓库地址保留 `moonsystermdoctor` 的既有拼写；产品名为 MoonSystemDoctor，模块名为 `mik1e80/moonsystemdoctor`。
 
 
-本分支新增功能请从源码运行。Mooncakes 0.1.3 不包含本轮新增的本地模块观测、传递依赖分析、扩展工具和报告对比。参见[项目接入与故障复现](docs/integration.md)及[性能基准](benchmarks/README.md)。
+0.1.4 新增本地模块观测、传递依赖分析、扩展工具和报告对比。参见[项目接入与故障复现](docs/integration.md)及[性能基准](benchmarks/README.md)。
 
-**安装入口：** [Mooncakes 包主页](https://mooncakes.io/docs/mik1e80/moonsystemdoctor) · [源码与候选包工作流](https://github.com/mik1e80/moonsystermdoctor/actions/workflows/release.yml)。当前源码为待验证的 0.1.4 候选；已知公开版本为 0.1.3。候选源码不等同于已发布的注册表包。
+**安装入口：** [Mooncakes 包主页](https://mooncakes.io/docs/mik1e80/moonsystemdoctor) · [源码与候选包工作流](https://github.com/mik1e80/moonsystermdoctor/actions/workflows/release.yml)。使用 `moon view mik1e80/moonsystemdoctor` 核对注册表版本。
 
 
 ## 已实现
@@ -72,7 +72,7 @@ moon build --target native --release cmd/doctor
 
 ## 库和扩展规则
 
-下面的最小示例安装已知公开版本 0.1.3（不是当前候选源码）。也可在本仓库直接运行 `moon run --target native examples/basic` 和 `moon run --target native examples/custom_rule` 测试当前检出。0.1.4 只有在发布后才可把下方依赖版本改成 0.1.4。
+下面的最小示例安装0.1.4。也可在本仓库直接运行 `moon run --target native examples/basic` 和 `moon run --target native examples/custom_rule` 测试当前检出。
 
 在新目录建立 `moon.mod`。
 
@@ -82,7 +82,7 @@ version = "0.1.0"
 preferred_target = "native"
 
 import {
-  "mik1e80/moonsystemdoctor@0.1.3",
+  "mik1e80/moonsystemdoctor@0.1.4",
   "moonbitlang/async@0.22.5",
 }
 ```
